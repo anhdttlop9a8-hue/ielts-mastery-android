@@ -33,18 +33,19 @@ Use proc-macro UniFFI (single source of truth in Rust, zero manual UDL drift):
 Run in GitHub Actions CI (or any Linux/macOS host with Android NDK installed):
 
 ```bash
-# 1. Build shared library into Android jniLibs
+# 1. Build shared library into Android jniLibs (run from rust/ielts_core so cargo-ndk finds Cargo.toml)
+cd rust/ielts_core
 # Fast dev / primary device (Redmi arm64-v8a):
-cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --manifest-path rust/ielts_core/Cargo.toml --release
+cargo ndk -t arm64-v8a -p 29 -o ../../android/app/src/main/jniLibs build --release --lib
 
 # Production release (both ABIs):
-cargo ndk -t arm64-v8a -t armeabi-v7a -o android/app/src/main/jniLibs build --manifest-path rust/ielts_core/Cargo.toml --release
+cargo ndk -t arm64-v8a -t armeabi-v7a -p 29 -o ../../android/app/src/main/jniLibs build --release --lib
 
 # 2. Generate Kotlin bindings directly from the compiled library
-cargo run --manifest-path rust/ielts_core/Cargo.toml --bin uniffi-bindgen -- \
-  generate --library android/app/src/main/jniLibs/arm64-v8a/libielts_core.so \
+cargo run --features bindgen-cli --bin uniffi-bindgen -- \
+  generate --library ../../android/app/src/main/jniLibs/arm64-v8a/libielts_core.so \
   --language kotlin \
-  --out-dir android/app/src/main/java
+  --out-dir ../../android/app/src/main/uniffi-generated
 ```
 
 ## 3. Android Gradle & R8/ProGuard Requirements
