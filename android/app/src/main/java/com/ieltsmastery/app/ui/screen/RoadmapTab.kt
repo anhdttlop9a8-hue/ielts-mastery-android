@@ -91,7 +91,11 @@ private val ROADMAP_STAGES = listOf(
     ),
 )
 
-private val EFFORT_TIERS = listOf("Light 30p", "Standard 1.5h", "Intense 3h+")
+private val EFFORT_TIERS = listOf(
+    "Light 30p" to "30p / ngày",
+    "Standard 1.5h" to "1.5h / ngày",
+    "Intense 3h+" to "3h+ / ngày",
+)
 
 @Composable
 fun RoadmapTab(
@@ -165,8 +169,8 @@ fun RoadmapTab(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    EFFORT_TIERS.forEach { tierName ->
-                        val active = tierName == effortTier
+                    EFFORT_TIERS.forEach { (tierKey, tierLabel) ->
+                        val active = tierKey == effortTier
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -185,13 +189,13 @@ fun RoadmapTab(
                                 )
                                 .clickable {
                                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                    onUpdateGoal(currentBand, targetBand, tierName)
+                                    onUpdateGoal(currentBand, targetBand, tierKey)
                                 }
                                 .padding(vertical = 8.dp, horizontal = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = tierName,
+                                text = tierLabel,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (active) Color.White else MaterialTheme.colorScheme.onBackground,
                                 maxLines = 1,

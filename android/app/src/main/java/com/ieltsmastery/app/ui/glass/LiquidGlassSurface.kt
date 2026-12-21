@@ -69,6 +69,7 @@ fun LiquidGlassSurface(
     darkTheme: Boolean,
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 26.dp,
+    usesBackdropShader: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
@@ -77,14 +78,14 @@ fun LiquidGlassSurface(
 
     val surfaceFill = when (tier) {
         GlassTier.TIER_1_FULL_AGSL -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (usesBackdropShader && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 Color.Transparent
             } else {
-                if (darkTheme) AcademicPalette.CrispFrostDark else AcademicPalette.CrispFrostLight
+                if (darkTheme) Color(0xEB161A20) else Color(0xEEF8F6F1)
             }
         }
         GlassTier.TIER_2_LIGHT_GLASS -> {
-            if (darkTheme) Color(0xD6181C22) else Color(0xDCF7F5F0)
+            if (darkTheme) Color(0xE0181C22) else Color(0xE6F7F5F0)
         }
         GlassTier.TIER_3_CRISP_FROST -> {
             if (darkTheme) AcademicPalette.CrispFrostDark else AcademicPalette.CrispFrostLight

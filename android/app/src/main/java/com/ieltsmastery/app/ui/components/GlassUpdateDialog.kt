@@ -42,7 +42,7 @@ fun GlassUpdateDialog(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.42f))
+            .background(Color.Black.copy(alpha = 0.62f))
             .padding(20.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -50,6 +50,7 @@ fun GlassUpdateDialog(
             tier = tier,
             darkTheme = darkTheme,
             cornerRadius = 24.dp,
+            usesBackdropShader = false,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
