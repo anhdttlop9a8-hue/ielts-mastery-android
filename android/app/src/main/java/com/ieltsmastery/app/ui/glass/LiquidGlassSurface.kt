@@ -1,6 +1,5 @@
 package com.ieltsmastery.app.ui.glass
 
-import android.graphics.RenderEffect as AndroidRenderEffect
 import android.graphics.Shader
 import android.os.Build
 import androidx.compose.foundation.background
@@ -22,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ieltsmastery.app.ui.theme.AcademicPalette
+import android.graphics.RenderEffect as AndroidRenderEffect
 
 /**
  * Applies the Tier 1 AGSL Liquid Glass shader or Tier 2 static blur onto the backdrop layer.

@@ -30,7 +30,8 @@ val AcademicTypography = Typography(
         fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.Normal,
         fontSize = 17.sp,
-        lineHeight = 29.sp, // ~1.7x line-height for academic reading comfort
+        // ~1.7x line-height for academic reading comfort
+        lineHeight = 29.sp,
     ),
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
