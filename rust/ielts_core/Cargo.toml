@@ -1,0 +1,22 @@
+[package]
+name = "ielts_core"
+version = "0.1.0"
+edition = "2021"
+description = "Offline-first Rust core engine for IELTS Mastery Android (scoring, FSRS, SQLite, Content QA)"
+
+[lib]
+name = "ielts_core"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+bindgen-cli = ["uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen-cli"]
+
+[dependencies]
+thiserror = "2.0"
+uniffi = "0.28"

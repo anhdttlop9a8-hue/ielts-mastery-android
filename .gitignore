@@ -1,0 +1,30 @@
+# Rust
+rust/**/target/
+**/*.rs.bk
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/**/build/
+android/local.properties
+android/.idea/
+android/*.iml
+android/.cxx/
+android/captures/
+
+# Generated native & UniFFI artifacts (rebuilt fresh in CI)
+android/app/src/main/jniLibs/**/*.so
+android/app/src/main/uniffi-generated/
+
+# Signing keys & local secrets (Zero-Leak Policy)
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+.env
+.env.*
+
+# OS / Editor
+.DS_Store
+Thumbs.db

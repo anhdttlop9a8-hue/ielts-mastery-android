@@ -1,0 +1,11 @@
+{
+  "compile-and-lint-guard": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./scripts/verify-hook.sh",
+        "timeout": 90
+      }
+    ]
+  }
+}
