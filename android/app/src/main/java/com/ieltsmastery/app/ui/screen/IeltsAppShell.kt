@@ -77,12 +77,15 @@ import kotlinx.coroutines.launch
 import uniffi.ielts_core.DashboardStats
 import uniffi.ielts_core.FsrsCardRecord
 import uniffi.ielts_core.InstalledPackRecord
+import uniffi.ielts_core.LeaderboardRowRecord
 import uniffi.ielts_core.ListeningSessionRecord
 import uniffi.ielts_core.MistakeLogRecord
 import uniffi.ielts_core.PackCatalogEntry
+import uniffi.ielts_core.PlacementQuestionRecord
 import uniffi.ielts_core.PracticeItemSummary
 import uniffi.ielts_core.ReadingHighlightRecord
 import uniffi.ielts_core.ReadingPassageDetail
+import uniffi.ielts_core.SpeakingCueCardRecord
 import uniffi.ielts_core.UpdateCheckResult
 import uniffi.ielts_core.UserProfileRecord
 import uniffi.ielts_core.WritingPromptRecord
@@ -109,10 +112,12 @@ fun IeltsAppShell(
     val activeTier = tierOverride ?: detectedTier
 
     var selectedTab by remember { mutableStateOf(AppTab.ROADMAP) }
+    var showPlacementTest by remember { mutableStateOf(false) }
     var activeReadingDetail by remember { mutableStateOf<ReadingPassageDetail?>(null) }
     var activeReadingHighlights by remember { mutableStateOf<List<ReadingHighlightRecord>>(emptyList()) }
     var activeListeningSession by remember { mutableStateOf<ListeningSessionRecord?>(null) }
     var activeWritingPrompt by remember { mutableStateOf<WritingPromptRecord?>(null) }
+    var activeSpeakingTopic by remember { mutableStateOf<SpeakingCueCardRecord?>(null) }
 
     var profile by remember { mutableStateOf<UserProfileRecord?>(null) }
     var stats by remember { mutableStateOf<DashboardStats?>(null) }
@@ -120,6 +125,9 @@ fun IeltsAppShell(
     var practiceItems by remember { mutableStateOf<List<PracticeItemSummary>>(emptyList()) }
     var listeningSessions by remember { mutableStateOf<List<ListeningSessionRecord>>(emptyList()) }
     var writingPrompts by remember { mutableStateOf<List<WritingPromptRecord>>(emptyList()) }
+    var speakingTopics by remember { mutableStateOf<List<SpeakingCueCardRecord>>(emptyList()) }
+    var placementQuestions by remember { mutableStateOf<List<PlacementQuestionRecord>>(emptyList()) }
+    var leaderboardRows by remember { mutableStateOf<List<LeaderboardRowRecord>>(emptyList()) }
     var dueFsrsCards by remember { mutableStateOf<List<FsrsCardRecord>>(emptyList()) }
     var mistakes by remember { mutableStateOf<List<MistakeLogRecord>>(emptyList()) }
     var catalog by remember { mutableStateOf<List<PackCatalogEntry>>(emptyList()) }
@@ -156,6 +164,9 @@ fun IeltsAppShell(
             practiceItems = repository.listPracticeItems()
             listeningSessions = repository.getListeningSessions()
             writingPrompts = repository.getWritingPrompts()
+            speakingTopics = repository.getSpeakingTopics()
+            placementQuestions = repository.getPlacementQuestions()
+            leaderboardRows = repository.listLeaderboard()
             dueFsrsCards = repository.listFsrsCards(onlyDue = true, limit = 50)
             mistakes = repository.listMistakeLogs(limit = 30)
         }
@@ -253,6 +264,15 @@ fun IeltsAppShell(
                 scope.launch {
                     runCatching { repository.submitReadingAnswers(openReading.itemId, answers) }
                         .onSuccess { res ->
+                            val acc = if (res.totalCount > 0) (res.correctCount * 100) / res.totalCount else 0
+                            runCatching {
+                                repository.recordVerifiedSessionXp(
+                                    sessionKey = "read:${openReading.itemId}:${System.currentTimeMillis() / 60_000}",
+                                    skill = "reading",
+                                    durationSecs = 45,
+                                    accuracyPct = acc,
+                                )
+                            }
                             reloadLocalState()
                             cb(res)
                         }
@@ -285,6 +305,52 @@ fun IeltsAppShell(
             grader = writingGrader,
             darkTheme = darkTheme,
             onExit = { activeWritingPrompt = null },
+        )
+        return
+    }
+
+    val openSpeaking = activeSpeakingTopic
+    if (openSpeaking != null) {
+        SpeakingRoomScreen(
+            topic = openSpeaking,
+            darkTheme = darkTheme,
+            onSessionCompleted = { durationSecs, accuracyPct ->
+                scope.launch {
+                    runCatching {
+                        repository.recordVerifiedSessionXp(
+                            sessionKey = "spk:${openSpeaking.topicId}:${System.currentTimeMillis() / 60_000}",
+                            skill = "speaking",
+                            durationSecs = durationSecs,
+                            accuracyPct = accuracyPct,
+                        )
+                    }.onSuccess { reloadLocalState() }
+                }
+            },
+            onExit = {
+                activeSpeakingTopic = null
+                scope.launch { reloadLocalState() }
+            },
+        )
+        return
+    }
+
+    if (showPlacementTest) {
+        PlacementTestScreen(
+            questions = placementQuestions,
+            darkTheme = darkTheme,
+            onSubmitPlacement = { answers, cb ->
+                scope.launch {
+                    runCatching { repository.submitPlacementTest(answers) }
+                        .onSuccess { res ->
+                            reloadLocalState()
+                            cb(res)
+                        }
+                }
+            },
+            onExit = {
+                showPlacementTest = false
+                scope.launch { reloadLocalState() }
+            },
         )
         return
     }
@@ -384,9 +450,14 @@ fun IeltsAppShell(
                     onUpdateGoal = { cur, target, effort ->
                         scope.launch {
                             runCatching { repository.updateGoal(cur, target, effort) }
-                                .onSuccess { profile = it }
+                                .onSuccess {
+                                    profile = it
+                                    leaderboardRows = runCatching { repository.listLeaderboard() }
+                                        .getOrDefault(leaderboardRows)
+                                }
                         }
                     },
+                    onStartPlacementTest = { showPlacementTest = true },
                     onRefreshCatalog = { refreshCatalog() },
                     onInstallPack = { entry ->
                         scope.launch {
@@ -410,6 +481,7 @@ fun IeltsAppShell(
                     practiceItems = practiceItems,
                     listeningSessions = listeningSessions,
                     writingPrompts = writingPrompts,
+                    speakingTopics = speakingTopics,
                     darkTheme = darkTheme,
                     onOpenReadingItem = { itemId ->
                         scope.launch {
@@ -426,6 +498,7 @@ fun IeltsAppShell(
                     onPrintReadingPdf = { itemId, title -> triggerReadingPrint(itemId, title) },
                     onOpenListeningSession = { session -> activeListeningSession = session },
                     onOpenWritingPrompt = { prompt -> activeWritingPrompt = prompt },
+                    onOpenSpeakingTopic = { topic -> activeSpeakingTopic = topic },
                     onJumpToRoadmap = { selectedTab = AppTab.ROADMAP },
                     onComputeBand = { l, r, w, s, callback ->
                         scope.launch {
@@ -452,6 +525,7 @@ fun IeltsAppShell(
                 )
                 AppTab.PROFILE -> ProfileTab(
                     profile = profile,
+                    leaderboard = leaderboardRows,
                     isOAuthConfigured = authManager.isOAuthConfigured(),
                     authStatusMessage = authStatusMessage,
                     byokMaskedKey = byokMaskedKey,

@@ -182,6 +182,16 @@ mod tests {
     }
 
     #[test]
+    fn mastery_pack_passes_automated_content_qa() {
+        let raw = include_str!("../../../content-packs/stage4-5-mastery-pack.pack");
+        let payload: ContentPackPayload = serde_json::from_str(raw).unwrap();
+        validate_pack_payload(&payload).expect("Mastery pack must pass Reading QA gate");
+        assert_eq!(payload.stage, 4);
+        assert!(payload.items.len() >= 2);
+        assert!(payload.vocab_seeds.len() >= 10);
+    }
+
+    #[test]
     fn rejects_hallucinated_evidence_quote() {
         let bad = ContentPackPayload {
             pack_id: "bad-pack".to_string(),

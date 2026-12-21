@@ -12,14 +12,20 @@ import uniffi.ielts_core.FsrsCardRecord
 import uniffi.ielts_core.FsrsReviewOutcome
 import uniffi.ielts_core.IeltsCoreEngine
 import uniffi.ielts_core.InstalledPackRecord
+import uniffi.ielts_core.LeaderboardRowRecord
 import uniffi.ielts_core.ListeningSessionRecord
 import uniffi.ielts_core.MistakeLogRecord
 import uniffi.ielts_core.PackCatalogEntry
+import uniffi.ielts_core.PlacementAnswerInput
+import uniffi.ielts_core.PlacementQuestionRecord
+import uniffi.ielts_core.PlacementResultRecord
 import uniffi.ielts_core.PracticeItemSummary
 import uniffi.ielts_core.ReadingAnswerInput
 import uniffi.ielts_core.ReadingHighlightRecord
 import uniffi.ielts_core.ReadingPassageDetail
 import uniffi.ielts_core.ReadingSubmissionResult
+import uniffi.ielts_core.SessionXpClaimResult
+import uniffi.ielts_core.SpeakingCueCardRecord
 import uniffi.ielts_core.UpdateCheckResult
 import uniffi.ielts_core.UserProfileRecord
 import uniffi.ielts_core.WritingPromptRecord
@@ -27,6 +33,8 @@ import uniffi.ielts_core.calculateOverallBand
 import uniffi.ielts_core.checkUpdateManifest
 import uniffi.ielts_core.coreDiagnostics
 import uniffi.ielts_core.listListeningSessions
+import uniffi.ielts_core.listPlacementQuestions
+import uniffi.ielts_core.listSpeakingTopics
 import uniffi.ielts_core.listWritingPrompts
 import uniffi.ielts_core.parsePackCatalog
 import java.io.File
@@ -136,6 +144,33 @@ class CoreRepository(context: Context) {
 
     suspend fun getWritingPrompts(): List<WritingPromptRecord> = withContext(Dispatchers.IO) {
         listWritingPrompts()
+    }
+
+    suspend fun getSpeakingTopics(): List<SpeakingCueCardRecord> = withContext(Dispatchers.IO) {
+        listSpeakingTopics()
+    }
+
+    suspend fun getPlacementQuestions(): List<PlacementQuestionRecord> = withContext(Dispatchers.IO) {
+        listPlacementQuestions()
+    }
+
+    suspend fun submitPlacementTest(
+        answers: List<PlacementAnswerInput>,
+    ): PlacementResultRecord = withContext(Dispatchers.IO) {
+        engine.submitPlacementTest(answers)
+    }
+
+    suspend fun recordVerifiedSessionXp(
+        sessionKey: String,
+        skill: String,
+        durationSecs: Int,
+        accuracyPct: Int,
+    ): SessionXpClaimResult = withContext(Dispatchers.IO) {
+        engine.recordVerifiedSessionXp(sessionKey, skill, durationSecs, accuracyPct)
+    }
+
+    suspend fun listLeaderboard(): List<LeaderboardRowRecord> = withContext(Dispatchers.IO) {
+        engine.listLeaderboard()
     }
 
     suspend fun computeBand(

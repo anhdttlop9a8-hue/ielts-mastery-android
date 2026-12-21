@@ -1,6 +1,6 @@
 [package]
 name = "ielts_core"
-version = "0.4.0"
+version = "1.0.0"
 edition = "2021"
 description = "Offline-first Rust core engine for IELTS Mastery Android (scoring, SQLite, FSRS-5, Reading QA, Print HTML, VAD)"
 

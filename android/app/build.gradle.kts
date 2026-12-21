@@ -15,8 +15,8 @@ android {
         applicationId = "com.ieltsmastery.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0-m3"
+        versionCode = 10
+        versionName = "1.0.0"
 
         buildConfigField("String", "GITHUB_REPO", "\"anhdttlop9a8-hue/ielts-mastery-android\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")

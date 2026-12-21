@@ -107,6 +107,7 @@ fun RoadmapTab(
     packStatusMessage: String?,
     darkTheme: Boolean,
     onUpdateGoal: (Double, Double, String) -> Unit,
+    onStartPlacementTest: () -> Unit,
     onRefreshCatalog: () -> Unit,
     onInstallPack: (PackCatalogEntry) -> Unit,
 ) {
@@ -204,6 +205,21 @@ fun RoadmapTab(
                             )
                         }
                     }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onStartPlacementTest()
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Kiểm tra trình độ đầu vào (Placement Test 0.0 → 8.0)",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
             }
         }

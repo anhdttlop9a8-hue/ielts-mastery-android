@@ -143,7 +143,7 @@ jobs:
           fi
           APK_SHA="$(sha256sum "$APK_DEST" | awk '{print $1}')"
 
-          cp content-packs/stage1-foundation-sample.pack dist/
+          cp content-packs/*.pack dist/
           cp content-packs/pack-catalog.json dist/
 
           CHANGELOG="$(git log -1 --pretty=%s | sed 's/"/\\"/g')"
@@ -160,7 +160,7 @@ jobs:
           }
           EOF
 
-          (cd dist && sha256sum "$APK_NAME" stage1-foundation-sample.pack > checksums.sha256)
+          (cd dist && sha256sum "$APK_NAME" *.pack > checksums.sha256)
           cat dist/latest.json
           cat dist/checksums.sha256
           ls -lh dist/

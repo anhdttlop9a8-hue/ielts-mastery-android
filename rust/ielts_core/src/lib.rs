@@ -1,10 +1,13 @@
 mod band;
 mod db;
 mod fsrs;
+mod leaderboard;
 mod listening;
 mod pack;
+mod placement;
 mod print_html;
 mod reading;
+mod speaking;
 mod updater;
 mod writing;
 
@@ -15,14 +18,17 @@ use rusqlite::Connection;
 pub use band::BandCalculationResult;
 pub use db::{DashboardStats, UserProfileRecord};
 pub use fsrs::{FsrsCardRecord, FsrsReviewOutcome};
+pub use leaderboard::{LeaderboardRowRecord, SessionXpClaimResult};
 pub use listening::{
     DictationGradeResult, ListeningQuestionRecord, ListeningSegmentRecord, ListeningSessionRecord,
 };
 pub use pack::{InstalledPackRecord, PackCatalogEntry, PracticeItemSummary};
+pub use placement::{PlacementAnswerInput, PlacementQuestionRecord, PlacementResultRecord};
 pub use reading::{
     MistakeLogRecord, ReadingAnswerInput, ReadingHighlightRecord, ReadingPassageDetail,
     ReadingQuestionGraded, ReadingQuestionRecord, ReadingSubmissionResult,
 };
+pub use speaking::{SpeakingCueCardRecord, VadAnalysisResult};
 pub use updater::{ReleaseManifest, UpdateCheckResult};
 pub use writing::{
     WritingBandUpgrade, WritingChartBar, WritingErrorSpan, WritingEvaluationResult,
@@ -246,6 +252,36 @@ impl IeltsCoreEngine {
         })?;
         db::build_reading_print_html(&guard, &item_id, include_answer_key)
     }
+
+    pub fn submit_placement_test(
+        &self,
+        answers: Vec<PlacementAnswerInput>,
+    ) -> Result<PlacementResultRecord, CoreError> {
+        let mut guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::submit_placement_test(&mut guard, &answers)
+    }
+
+    pub fn record_verified_session_xp(
+        &self,
+        session_key: String,
+        skill: String,
+        duration_secs: i32,
+        accuracy_pct: i32,
+    ) -> Result<SessionXpClaimResult, CoreError> {
+        let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::record_verified_session_xp(&guard, &session_key, &skill, duration_secs, accuracy_pct)
+    }
+
+    pub fn list_leaderboard(&self) -> Result<Vec<LeaderboardRowRecord>, CoreError> {
+        let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::query_leaderboard(&guard)
+    }
 }
 
 #[uniffi::export]
@@ -320,6 +356,21 @@ pub fn parse_writing_ai_response(
     writing::parse_writing_ai_json(&raw_json, &essay_text, min_words)
 }
 
+#[uniffi::export]
+pub fn list_speaking_topics() -> Vec<SpeakingCueCardRecord> {
+    speaking::builtin_speaking_topics()
+}
+
+#[uniffi::export]
+pub fn analyze_speaking_pcm16(pcm_bytes: Vec<u8>, sample_rate_hz: i32) -> VadAnalysisResult {
+    speaking::analyze_speaking_pcm16(&pcm_bytes, sample_rate_hz)
+}
+
+#[uniffi::export]
+pub fn list_placement_questions() -> Vec<PlacementQuestionRecord> {
+    placement::builtin_placement_questions()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -327,7 +378,7 @@ mod tests {
     #[test]
     fn diagnostics_report_version_and_target() {
         let diag = core_diagnostics();
-        assert_eq!(diag.crate_version, "0.4.0");
+        assert_eq!(diag.crate_version, "1.0.0");
         assert!(!diag.target_arch.is_empty());
         assert!(!diag.target_os.is_empty());
     }

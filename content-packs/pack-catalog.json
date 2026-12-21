@@ -10,6 +10,17 @@
       "download_url": "https://github.com/anhdttlop9a8-hue/ielts-mastery-android/releases/latest/download/stage1-foundation-sample.pack",
       "sha256": "738c0ec8dde3553444b8db25d1edd2163ad8af1d0bda1effd49c105e400260a5",
       "size_bytes": 12318
+    },
+    {
+      "pack_id": "stage4-5-mastery",
+      "stage": 4,
+      "version": "1.0.0",
+      "title": "Stage 4–5 · Mastery Academic Reading & AWL/ACL Pack",
+      "description": "2 Band 7.5–8.5 Academic Reading passages (YNNG, TFNG, MCQ & Short Answer with verbatim evidence proofs) + 10 Band 8.0 AWL/ACL FSRS cards.",
+      "target_band_range": "6.5 → 8.5",
+      "download_url": "https://github.com/anhdttlop9a8-hue/ielts-mastery-android/releases/latest/download/stage4-5-mastery-pack.pack",
+      "sha256": "1e660c68f5a2fb22473d2c27db96d2ab9d65e19109ff4042a56fd335145d2a8a",
+      "size_bytes": 13119
     }
   ]
 }

@@ -6,10 +6,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::fsrs::{schedule_fsrs5_review, FsrsCardRecord, FsrsReviewOutcome};
+use crate::leaderboard::{
+    build_effort_segmented_league, compute_anti_cheat_hash, compute_verified_session_xp,
+    resolve_league_tier, LeaderboardRowRecord, SessionXpClaimResult,
+};
 use crate::pack::{
     validate_pack_payload, ContentPackPayload, InstalledPackRecord, PackReadingQuestion,
     PracticeItemSummary,
 };
+use crate::placement::{evaluate_placement, PlacementAnswerInput, PlacementResultRecord};
 use crate::print_html::render_reading_exam_html;
 use crate::reading::{
     build_question_record, estimate_reading_band, grade_single_question, MistakeLogRecord,
@@ -147,12 +152,46 @@ pub fn init_database(conn: &Connection) -> Result<(), CoreError> {
             updated_at INTEGER NOT NULL
         );
 
-        PRAGMA user_version = 2;
+        CREATE TABLE IF NOT EXISTS verified_xp_event (
+            session_key TEXT PRIMARY KEY,
+            skill TEXT NOT NULL,
+            duration_secs INTEGER NOT NULL,
+            accuracy_pct INTEGER NOT NULL,
+            awarded_xp INTEGER NOT NULL,
+            created_at INTEGER NOT NULL
+        );
+
+        PRAGMA user_version = 3;
         "#,
     )
     .map_err(map_db_err)?;
 
     ensure_default_profile(conn)?;
+    ensure_default_roadmap_nodes(conn)?;
+    Ok(())
+}
+
+fn ensure_default_roadmap_nodes(conn: &Connection) -> Result<(), CoreError> {
+    let count: i32 = conn
+        .query_row("SELECT COUNT(*) FROM learning_path_node", [], |r| r.get(0))
+        .map_err(map_db_err)?;
+    if count == 0 {
+        let stages = [
+            ("stage-1", 1, "all", "foundation", "unlocked", "Band 0.0+"),
+            ("stage-2", 2, "all", "pre-ielts", "locked", "Band 4.0+"),
+            ("stage-3", 3, "all", "intermediate", "locked", "Band 5.5+"),
+            ("stage-4", 4, "all", "advanced", "locked", "Band 6.5+"),
+            ("stage-5", 5, "all", "mastery", "locked", "Band 7.5+"),
+        ];
+        for (id, stage, skill, ltype, status, cond) in stages {
+            conn.execute(
+                "INSERT OR IGNORE INTO learning_path_node (node_id, stage, skill, lesson_type, status, unlock_condition)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![id, stage, skill, ltype, status, cond],
+            )
+            .map_err(map_db_err)?;
+        }
+    }
     Ok(())
 }
 
@@ -877,6 +916,156 @@ pub fn query_dashboard_stats(conn: &Connection) -> Result<DashboardStats, CoreEr
     })
 }
 
+pub fn submit_placement_test(
+    conn: &mut Connection,
+    answers: &[PlacementAnswerInput],
+) -> Result<PlacementResultRecord, CoreError> {
+    let result = evaluate_placement(answers);
+    ensure_default_profile(conn)?;
+    ensure_default_roadmap_nodes(conn)?;
+
+    let tx = conn.transaction().map_err(map_db_err)?;
+    tx.execute(
+        "UPDATE user_profile SET current_band = ?1",
+        params![result.diagnosed_band],
+    )
+    .map_err(map_db_err)?;
+
+    tx.execute(
+        "UPDATE learning_path_node
+         SET status = CASE WHEN stage <= ?1 THEN 'unlocked' ELSE 'locked' END",
+        params![result.recommended_stage],
+    )
+    .map_err(map_db_err)?;
+    tx.commit().map_err(map_db_err)?;
+
+    let accuracy_pct = if result.total_count > 0 {
+        (result.correct_count * 100) / result.total_count
+    } else {
+        0
+    };
+    let session_key = format!("placement:{}", now_unix_secs() / 60);
+    let _ = record_verified_session_xp(conn, &session_key, "placement", 30, accuracy_pct);
+
+    Ok(result)
+}
+
+pub fn record_verified_session_xp(
+    conn: &Connection,
+    session_key: &str,
+    skill: &str,
+    duration_secs: i32,
+    accuracy_pct: i32,
+) -> Result<SessionXpClaimResult, CoreError> {
+    let profile = fetch_profile(conn)?;
+    let (existing_xp, existing_hash): (i32, String) = conn
+        .query_row(
+            "SELECT weekly_verified_xp, anti_cheat_hash FROM leaderboard_entry WHERE user_id = ?1",
+            params![profile.user_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(map_db_err)?
+        .unwrap_or((0, String::new()));
+
+    let current_league = resolve_league_tier(&profile.effort_tier, existing_xp);
+
+    // Block replay spam with identical session_key
+    let already_claimed: Option<i32> = conn
+        .query_row(
+            "SELECT awarded_xp FROM verified_xp_event WHERE session_key = ?1",
+            params![session_key],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(map_db_err)?;
+
+    if already_claimed.is_some() {
+        return Ok(SessionXpClaimResult {
+            accepted: false,
+            awarded_xp: 0,
+            weekly_total_xp: existing_xp,
+            league_tier: current_league,
+            anti_cheat_hash: existing_hash,
+            reason: "Anti-cheat: phiên học này đã được cộng XP (chặn spam nộp lại).".to_string(),
+        });
+    }
+
+    let awarded = match compute_verified_session_xp(skill, duration_secs, accuracy_pct) {
+        Ok(xp) => xp,
+        Err(reason) => {
+            return Ok(SessionXpClaimResult {
+                accepted: false,
+                awarded_xp: 0,
+                weekly_total_xp: existing_xp,
+                league_tier: current_league,
+                anti_cheat_hash: existing_hash,
+                reason,
+            });
+        }
+    };
+
+    let now = now_unix_secs();
+    let new_total = existing_xp + awarded;
+    let new_league = resolve_league_tier(&profile.effort_tier, new_total);
+    let hash = compute_anti_cheat_hash(&profile.user_id, &new_league, new_total, session_key, now);
+
+    conn.execute(
+        "INSERT INTO verified_xp_event (session_key, skill, duration_secs, accuracy_pct, awarded_xp, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![session_key, skill, duration_secs, accuracy_pct, awarded, now],
+    )
+    .map_err(map_db_err)?;
+
+    conn.execute(
+        "INSERT INTO leaderboard_entry (user_id, league_tier, weekly_verified_xp, anti_cheat_hash, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT(user_id) DO UPDATE SET
+            league_tier = excluded.league_tier,
+            weekly_verified_xp = excluded.weekly_verified_xp,
+            anti_cheat_hash = excluded.anti_cheat_hash,
+            updated_at = excluded.updated_at",
+        params![profile.user_id, new_league, new_total, hash, now],
+    )
+    .map_err(map_db_err)?;
+
+    conn.execute(
+        "UPDATE user_profile SET league_id = ?1 WHERE user_id = ?2",
+        params![new_league, profile.user_id],
+    )
+    .map_err(map_db_err)?;
+
+    Ok(SessionXpClaimResult {
+        accepted: true,
+        awarded_xp: awarded,
+        weekly_total_xp: new_total,
+        league_tier: new_league,
+        anti_cheat_hash: hash,
+        reason: format!("+{awarded} Verified XP ({skill})"),
+    })
+}
+
+pub fn query_leaderboard(conn: &Connection) -> Result<Vec<LeaderboardRowRecord>, CoreError> {
+    let profile = fetch_profile(conn)?;
+    let (user_xp, user_hash): (i32, String) = conn
+        .query_row(
+            "SELECT weekly_verified_xp, anti_cheat_hash FROM leaderboard_entry WHERE user_id = ?1",
+            params![profile.user_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(map_db_err)?
+        .unwrap_or((0, String::new()));
+
+    Ok(build_effort_segmented_league(
+        &profile.user_id,
+        &profile.display_name,
+        &profile.effort_tier,
+        user_xp,
+        &user_hash,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -934,5 +1123,28 @@ mod tests {
         let html = build_reading_print_html(&conn, "s1-read-acoustic-01", true).unwrap();
         assert!(html.contains("Urban Acoustic Landscapes"));
         assert!(html.contains("@page"));
+
+        // Placement test updates profile & unlocks stages
+        let qs = crate::placement::builtin_placement_questions();
+        let answers: Vec<PlacementAnswerInput> = qs
+            .iter()
+            .map(|q| PlacementAnswerInput {
+                question_id: q.question_id.clone(),
+                selected_index: q.correct_index,
+            })
+            .collect();
+        let pt = submit_placement_test(&mut conn, &answers).unwrap();
+        assert_eq!(pt.diagnosed_band, 8.0);
+        assert_eq!(fetch_profile(&conn).unwrap().current_band, 8.0);
+
+        // Anti-cheat XP & leaderboard
+        let claim = record_verified_session_xp(&conn, "read-sess-1", "reading", 90, 88).unwrap();
+        assert!(claim.accepted);
+        assert!(claim.awarded_xp >= 100);
+        let dup = record_verified_session_xp(&conn, "read-sess-1", "reading", 90, 88).unwrap();
+        assert!(!dup.accepted);
+        let board = query_leaderboard(&conn).unwrap();
+        assert_eq!(board.len(), 6);
+        assert!(board.iter().any(|r| r.is_current_user && r.weekly_verified_xp >= claim.awarded_xp));
     }
 }

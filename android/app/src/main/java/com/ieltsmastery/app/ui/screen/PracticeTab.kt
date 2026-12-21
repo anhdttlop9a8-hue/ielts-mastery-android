@@ -38,6 +38,7 @@ import uniffi.ielts_core.BandCalculationResult
 import uniffi.ielts_core.CoreDiagnostics
 import uniffi.ielts_core.ListeningSessionRecord
 import uniffi.ielts_core.PracticeItemSummary
+import uniffi.ielts_core.SpeakingCueCardRecord
 import uniffi.ielts_core.WritingPromptRecord
 import java.util.Locale
 
@@ -46,11 +47,13 @@ fun PracticeTab(
     practiceItems: List<PracticeItemSummary>,
     listeningSessions: List<ListeningSessionRecord>,
     writingPrompts: List<WritingPromptRecord>,
+    speakingTopics: List<SpeakingCueCardRecord>,
     darkTheme: Boolean,
     onOpenReadingItem: (String) -> Unit,
     onPrintReadingPdf: (String, String) -> Unit,
     onOpenListeningSession: (ListeningSessionRecord) -> Unit,
     onOpenWritingPrompt: (WritingPromptRecord) -> Unit,
+    onOpenSpeakingTopic: (SpeakingCueCardRecord) -> Unit,
     onJumpToRoadmap: () -> Unit,
     onComputeBand: (
         Double,
@@ -302,7 +305,71 @@ fun PracticeTab(
         HorizontalDivider(color = dividerColor)
         Spacer(modifier = Modifier.height(14.dp))
 
-        // 4. Official IELTS Band Calculator (Rust Core UniFFI)
+        // 4. Speaking Part 1-2-3 Simulator + Rust VAD Fluency Analysis
+        Text(
+            text = "SPEAKING · PART 1–2–3 + RUST VAD FLUENCY (${speakingTopics.size})",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        speakingTopics.forEach { topic ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, dividerColor, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = topic.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "Band ${String.format(Locale.US, "%.1f", topic.bandTarget)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${topic.part.replace('_', ' ')} · Giám khảo ${topic.examinerAccent} · " +
+                            "Prep ${topic.prepSeconds}s / Nói ${topic.speakSeconds}s · Ghi âm VAD",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            onOpenSpeakingTopic(topic)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = Color.White,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Vào phòng Speaking (Cue Card + VAD)", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        HorizontalDivider(color = dividerColor)
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // 5. Official IELTS Band Calculator (Rust Core UniFFI)
         Text(
             text = "CÔNG CỤ CHẤM & LÀM TRÒN BAND CHUẨN IELTS (RUST CORE)",
             style = MaterialTheme.typography.labelMedium,

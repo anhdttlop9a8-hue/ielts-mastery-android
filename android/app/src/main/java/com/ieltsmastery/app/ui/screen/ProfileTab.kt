@@ -35,11 +35,13 @@ import androidx.compose.ui.unit.dp
 import com.ieltsmastery.app.BuildConfig
 import com.ieltsmastery.app.ui.glass.GlassTier
 import com.ieltsmastery.app.ui.theme.AcademicPalette
+import uniffi.ielts_core.LeaderboardRowRecord
 import uniffi.ielts_core.UserProfileRecord
 
 @Composable
 fun ProfileTab(
     profile: UserProfileRecord?,
+    leaderboard: List<LeaderboardRowRecord>,
     isOAuthConfigured: Boolean,
     authStatusMessage: String?,
     byokMaskedKey: String?,
@@ -138,7 +140,97 @@ fun ProfileTab(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // 2. BYOK Vault (Android Keystore AES-256-GCM)
+        // 2. Anti-Cheat Effort-Segmented League Leaderboard
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, dividerColor, RoundedCornerShape(18.dp))
+                .padding(16.dp),
+        ) {
+            Column {
+                val myRow = leaderboard.firstOrNull { it.isCurrentUser }
+                Text(
+                    text = "BẢNG XẾP HẠNG LEAGUE CHỐNG GIAN LẬN (EFFORT TIER)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                val tierDesc = profile?.effortTier ?: "Standard 1.5h"
+                val leagueDesc = myRow?.leagueTier ?: profile?.leagueId ?: "standard-bronze"
+                Text(
+                    text = "Nhóm $tierDesc · Hạng $leagueDesc · Chỉ ghép đối thủ cùng quỹ thời gian",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                leaderboard.forEach { row ->
+                    val highlight = row.isCurrentUser
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (highlight) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                } else {
+                                    MaterialTheme.colorScheme.background
+                                },
+                            )
+                            .border(
+                                width = if (highlight) 1.dp else 0.5.dp,
+                                color = if (highlight) MaterialTheme.colorScheme.primary else dividerColor,
+                                shape = RoundedCornerShape(10.dp),
+                            )
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "#${row.rank}",
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                color = if (row.rank <= 3) {
+                                    AcademicPalette.Correct
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (highlight) "${row.displayName} (Bạn)" else row.displayName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "${row.leagueTier} · SHA ${row.antiCheatHash.take(8)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        Text(
+                            text = "${row.weeklyVerifiedXp} XP",
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // 3. BYOK Vault (Android Keystore AES-256-GCM)
         Box(
             modifier = Modifier
                 .fillMaxWidth()

@@ -1,0 +1,172 @@
+{
+  "pack_id": "stage4-5-mastery",
+  "stage": 4,
+  "version": "1.0.0",
+  "title": "Stage 4–5 · Mastery Academic Reading & AWL/ACL Pack",
+  "description": "2 Band 7.5–8.5 Academic Reading passages (YNNG, TFNG, MCQ & Short Answer with verbatim evidence proofs) + 10 Band 8.0 AWL/ACL FSRS cards.",
+  "items": [
+    {
+      "item_id": "s4-read-mycorrhizal-01",
+      "skill": "reading",
+      "accent": "neutral",
+      "band_level": 7.5,
+      "title": "Mycorrhizal Networks and Subterranean Forest Economics",
+      "passage_text": "Beneath the floor of temperate woodlands lies an intricate biological market driven by mycorrhizal fungi. Thread-like fungal filaments, known as hyphae, colonise the fine roots of conifers and broadleaf trees, extending the absorptive reach of host plants by several orders of magnitude. In return for scarce mineral nutrients such as phosphorus and nitrogen extracted from weathered rock, trees allocate up to thirty percent of their photosynthesised carbon sugars to their subterranean partners.\n\nPopular science writing frequently portrays these common mycorrhizal networks as altruistic 'Wood Wide Webs' in which mature mother trees intentionally nurture shaded seedlings. However, a systematic review published by evolutionary ecologists in 2023 urged substantial caution. While radioactive isotope tracing confirms that carbon molecules can move between neighbouring trees via shared fungal conduits, the net quantity transferred is often too modest to measurably boost seedling survival under natural field conditions.\n\nRather than behaving as passive charity channels, fungal symbionts appear to operate according to market-like dynamics. Laboratory split-root experiments reveal that fungi hoard phosphorus in high-supply zones and preferentially deliver it to roots willing to pay higher carbon exchange rates. Conversely, when soil nitrogen becomes abundant through agricultural fertiliser runoff, host trees curtail carbon subsidies, triggering sharp declines in fungal biodiversity.\n\nUnderstanding these asymmetrical trade-offs carries urgent implications for reforestation policy. Planting monocultures of fast-growing timber species on stripped agricultural soils routinely produces stunted stands unless native soil inoculants are restored alongside saplings. Foresters therefore increasingly advocate retaining scattered veteran trees during selective logging, preserving local fungal reservoirs that accelerate ecological recovery without expensive chemical interventions.",
+      "questions": [
+        {
+          "question_id": "q1",
+          "question_type": "YNNG",
+          "prompt": "Recent evolutionary ecology research confirms that mature trees routinely transfer enough carbon to guarantee the survival of shaded seedlings in natural forests.",
+          "answer": "NO",
+          "evidence_quote": "the net quantity transferred is often too modest to measurably boost seedling survival under natural field conditions",
+          "logic_proof": "Direct contradiction: the 2023 review notes the transferred carbon is often too modest to measurably boost seedling survival."
+        },
+        {
+          "question_id": "q2",
+          "question_type": "YNNG",
+          "prompt": "Fungal networks distribute scarce phosphorus strategically in response to the carbon return offered by different host roots.",
+          "answer": "YES",
+          "evidence_quote": "fungi hoard phosphorus in high-supply zones and preferentially deliver it to roots willing to pay higher carbon exchange rates",
+          "logic_proof": "Exact match to writer's claim: fungi operate via market-like dynamics, preferentially trading phosphorus for higher carbon returns."
+        },
+        {
+          "question_id": "q3",
+          "question_type": "YNNG",
+          "prompt": "Conifer species always allocate a larger share of photosynthetic carbon to fungi than broadleaf species do.",
+          "answer": "NOT GIVEN",
+          "evidence_quote": "colonise the fine roots of conifers and broadleaf trees, extending the absorptive reach of host plants by several orders of magnitude. In return for scarce mineral nutrients such as phosphorus and nitrogen extracted from weathered rock, trees allocate up to thirty percent of their photosynthesised carbon sugars",
+          "logic_proof": "Both conifers and broadleaf trees are mentioned, and an overall cap of 30% is stated, but no comparison between their individual carbon shares is given."
+        },
+        {
+          "question_id": "q4",
+          "question_type": "SHORT_ANSWER",
+          "prompt": "What agricultural factor reduces fungal biodiversity by prompting trees to cut carbon subsidies?",
+          "word_limit": 2,
+          "answer": "fertiliser runoff|fertilizer runoff",
+          "evidence_quote": "when soil nitrogen becomes abundant through agricultural fertiliser runoff, host trees curtail carbon subsidies, triggering sharp declines in fungal biodiversity",
+          "logic_proof": "Accepts both UK ('fertiliser runoff') and US ('fertilizer runoff') spellings within the 2-word limit."
+        }
+      ]
+    },
+    {
+      "item_id": "s5-read-algorithmic-02",
+      "skill": "reading",
+      "accent": "neutral",
+      "band_level": 8.0,
+      "title": "Algorithmic Governance and Epistemic Transparency",
+      "passage_text": "Public agencies across healthcare, municipal policing, and social welfare increasingly deploy statistical scoring systems to triage finite administrative budgets. Proponents argue that automated risk models mitigate inconsistent human discretion, producing faster decisions that remain auditable across thousands of comparable cases. Yet legal scholars caution that efficiency gains can mask profound shifts in institutional accountability when proprietary code replaces publicly debated administrative criteria.\n\nA central obstacle is what philosophers of technology term epistemic opacity. Even when public bodies compel vendors to disclose source code, modern gradient-boosted ensembles and deep neural architectures rely on millions of interacting weights that resist straightforward verbal explanation. Consequently, citizens denied housing assistance or flagged for welfare audits frequently confront an unassailable numerical score rather than intelligible legal reasoning they can contest on appeal.\n\nAttempts to reconcile predictive power with procedural fairness have inspired post-hoc explainability tools such as local feature-attribution maps. Nevertheless, empirical audits demonstrate that post-hoc approximations can diverge subtly from the underlying model's true decision boundary, creating a comforting illusion of transparency while leaving systemic proxy discrimination intact. For instance, omitting postal codes from training data rarely prevents models from reconstructing socioeconomic geography through commuting distance and retail spending patterns.\n\nIn response, several European municipalities now mandate algorithmic impact assessments prior to procurement, accompanied by publicly accessible registers documenting each system's training provenance, error disparity across demographic groups, and human override protocols. Crucially, these frameworks reject the premise that maximum predictive accuracy should automatically supersede contestability, insisting that any automated decision affecting fundamental rights must remain meaningfully reversible by accountable civil servants.",
+      "questions": [
+        {
+          "question_id": "q1",
+          "question_type": "TFNG",
+          "prompt": "Requiring software vendors to publish source code automatically makes complex neural decision systems easy for citizens to understand.",
+          "answer": "FALSE",
+          "evidence_quote": "Even when public bodies compel vendors to disclose source code, modern gradient-boosted ensembles and deep neural architectures rely on millions of interacting weights that resist straightforward verbal explanation",
+          "logic_proof": "Direct contradiction: source code disclosure alone does not make millions of interacting weights verbally intelligible."
+        },
+        {
+          "question_id": "q2",
+          "question_type": "TFNG",
+          "prompt": "Deleting postal codes from a dataset eliminates the risk that an algorithm will infer a resident's socioeconomic neighbourhood.",
+          "answer": "FALSE",
+          "evidence_quote": "omitting postal codes from training data rarely prevents models from reconstructing socioeconomic geography through commuting distance and retail spending patterns",
+          "logic_proof": "Direct contradiction: proxy variables like commuting distance allow models to reconstruct socioeconomic geography."
+        },
+        {
+          "question_id": "q3",
+          "question_type": "MCQ",
+          "prompt": "What core principle underlies the European municipal procurement frameworks described in the final paragraph?",
+          "options": [
+            "A. Replacing all civil servants with deterministic rule tables",
+            "B. Prioritising maximum statistical accuracy above legal appeal mechanisms",
+            "C. Ensuring high-stakes automated outcomes remain contestable and reversible by accountable officials",
+            "D. Banning all statistical scoring models across healthcare and welfare"
+          ],
+          "answer": "C",
+          "evidence_quote": "reject the premise that maximum predictive accuracy should automatically supersede contestability, insisting that any automated decision affecting fundamental rights must remain meaningfully reversible by accountable civil servants",
+          "logic_proof": "Option C directly paraphrases contestability and meaningful reversibility by accountable civil servants."
+        },
+        {
+          "question_id": "q4",
+          "question_type": "TFNG",
+          "prompt": "European municipal algorithmic registers currently charge commercial software vendors an annual compliance fee.",
+          "answer": "NOT GIVEN",
+          "evidence_quote": "accompanied by publicly accessible registers documenting each system's training provenance, error disparity across demographic groups, and human override protocols",
+          "logic_proof": "No mention of annual compliance fees appears in the passage."
+        }
+      ]
+    }
+  ],
+  "vocab_seeds": [
+    {
+      "term": "altruistic",
+      "ipa": "/ˌæl.truˈɪs.tɪk/",
+      "wordlist": "NAWL",
+      "context_sentence": "Popular writing portrays fungal networks as altruistic webs supporting shaded seedlings.",
+      "meaning_vi": "vị tha, không vụ lợi"
+    },
+    {
+      "term": "curtail",
+      "ipa": "/kɜːˈteɪl/",
+      "wordlist": "AWL",
+      "context_sentence": "Host trees curtail carbon subsidies once soil nitrogen becomes abundant.",
+      "meaning_vi": "cắt giảm, thu hẹp"
+    },
+    {
+      "term": "asymmetrical",
+      "ipa": "/ˌeɪ.sɪˈmet.rɪ.kəl/",
+      "wordlist": "ACL",
+      "context_sentence": "Understanding asymmetrical trade-offs is vital for sustainable reforestation policy.",
+      "meaning_vi": "bất đối xứng"
+    },
+    {
+      "term": "mitigate",
+      "ipa": "/ˈmɪt.ɪ.ɡeɪt/",
+      "wordlist": "AWL",
+      "context_sentence": "Automated scoring systems are promoted to mitigate inconsistent human discretion.",
+      "meaning_vi": "giảm nhẹ, làm dịu bớt"
+    },
+    {
+      "term": "discretion",
+      "ipa": "/dɪˈskreʃ.ən/",
+      "wordlist": "AWL",
+      "context_sentence": "Proprietary code can obscure shifts in institutional discretion and accountability.",
+      "meaning_vi": "quyền tự quyết / sự thận trọng"
+    },
+    {
+      "term": "epistemic opacity",
+      "ipa": "/ˌep.ɪˈstiː.mɪk əʊˈpæs.ə.ti/",
+      "wordlist": "ACL",
+      "context_sentence": "Epistemic opacity prevents affected citizens from understanding algorithmic denials.",
+      "meaning_vi": "tính thiếu minh bạch về mặt nhận thức"
+    },
+    {
+      "term": "diverge",
+      "ipa": "/daɪˈvɜːdʒ/",
+      "wordlist": "AWL",
+      "context_sentence": "Post-hoc approximations can diverge subtly from a model's true decision boundary.",
+      "meaning_vi": "phân kỳ, lệch khỏi"
+    },
+    {
+      "term": "provenance",
+      "ipa": "/ˈprɒv.ə.nəns/",
+      "wordlist": "NAWL",
+      "context_sentence": "Public registers document each automated system's training data provenance.",
+      "meaning_vi": "nguồn gốc xuất xứ (dữ liệu)"
+    },
+    {
+      "term": "supersede",
+      "ipa": "/ˌsuː.pəˈsiːd/",
+      "wordlist": "AWL",
+      "context_sentence": "Predictive accuracy should not automatically supersede procedural contestability.",
+      "meaning_vi": "thay thế, lấn át"
+    },
+    {
+      "term": "contestability",
+      "ipa": "/kənˌtes.təˈbɪl.ə.ti/",
+      "wordlist": "ACL",
+      "context_sentence": "Public governance frameworks insist on contestability for automated decisions.",
+      "meaning_vi": "khả năng được khiếu nại / phản biện"
+    }
+  ]
+}
