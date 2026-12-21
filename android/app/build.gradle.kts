@@ -9,12 +9,17 @@ android {
     namespace = "com.ieltsmastery.app"
     compileSdk = 35
 
+    val googleWebClientId = (System.getenv("GOOGLE_WEB_CLIENT_ID") ?: "").replace("\"", "")
+
     defaultConfig {
         applicationId = "com.ieltsmastery.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-m0"
+        versionCode = 2
+        versionName = "0.2.0-m1"
+
+        buildConfigField("String", "GITHUB_REPO", "\"anhdttlop9a8-hue/ielts-mastery-android\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -74,6 +79,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     sourceSets {
@@ -109,6 +115,12 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
+    implementation(libs.androidx.material.icons.extended)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.kotlinx.coroutines.android)
 
     // UniFFI Kotlin bindings require JNA's Android AAR (bundles libjnidispatch.so)
     implementation("net.java.dev.jna:jna:5.15.0@aar")

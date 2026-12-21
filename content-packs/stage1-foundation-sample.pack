@@ -1,0 +1,87 @@
+{
+  "pack_id": "stage1-foundation-sample",
+  "stage": 1,
+  "version": "1.0.0",
+  "title": "Stage 1 · Foundation Starter Pack",
+  "description": "Mini Academic Reading (QA-verified evidence quotes & TFNG logic proofs) + 6 NGSL/AWL seed cards for FSRS.",
+  "items": [
+    {
+      "item_id": "s1-read-acoustic-01",
+      "skill": "reading",
+      "accent": "neutral",
+      "band_level": 5.5,
+      "title": "Urban Acoustic Landscapes",
+      "passage_text": "For much of the twentieth century, municipal planners treated urban sound exclusively as an engineering nuisance to be measured in decibels and suppressed behind concrete barriers. Yet recent acoustic ecology research demonstrates that human comfort in dense cities depends less on absolute silence than on the proportion of natural and informational sounds embedded in daily environments. Field studies conducted across courtyard districts in Copenhagen and Kyoto found that water channels, timber facades, and deciduous canopies scatter high-frequency traffic reflections without obstructing pedestrian conversation. Crucially, residents reported higher cognitive restoration when ambient sound levels remained moderate rather than artificially muted.",
+      "questions": [
+        {
+          "question_id": "q1",
+          "question_type": "TFNG",
+          "prompt": "Modern acoustic ecology suggests that complete silence is the main factor determining resident comfort in dense cities.",
+          "answer": "FALSE",
+          "evidence_quote": "human comfort in dense cities depends less on absolute silence than on the proportion of natural and informational sounds",
+          "logic_proof": "Direct contradiction: the passage explicitly states comfort depends LESS on absolute silence and more on the proportion of natural and informational sounds."
+        },
+        {
+          "question_id": "q2",
+          "question_type": "TFNG",
+          "prompt": "Natural elements such as trees and water features can reduce harsh traffic reflections while keeping speech clear.",
+          "answer": "TRUE",
+          "evidence_quote": "water channels, timber facades, and deciduous canopies scatter high-frequency traffic reflections without obstructing pedestrian conversation",
+          "logic_proof": "Direct paraphrase match: water channels + deciduous canopies scatter high-frequency traffic reflections without obstructing conversation."
+        },
+        {
+          "question_id": "q3",
+          "question_type": "TFNG",
+          "prompt": "Kyoto spent more municipal funding on timber facades than Copenhagen during the field studies.",
+          "answer": "NOT GIVEN",
+          "evidence_quote": "Field studies conducted across courtyard districts in Copenhagen and Kyoto found that water channels, timber facades, and deciduous canopies scatter high-frequency traffic reflections",
+          "logic_proof": "No funding comparison between Kyoto and Copenhagen appears anywhere in the passage."
+        }
+      ]
+    }
+  ],
+  "vocab_seeds": [
+    {
+      "term": "proportion",
+      "ipa": "/prəˈpɔːr.ʃən/",
+      "wordlist": "NGSL",
+      "context_sentence": "Human comfort depends on the proportion of natural sounds in daily environments.",
+      "meaning_vi": "tỉ lệ, phần tương xứng"
+    },
+    {
+      "term": "suppress",
+      "ipa": "/səˈpres/",
+      "wordlist": "AWL",
+      "context_sentence": "Planners tried to suppress traffic noise behind concrete barriers.",
+      "meaning_vi": "kìm nén, triệt tiêu"
+    },
+    {
+      "term": "obstruct",
+      "ipa": "/əbˈstrʌkt/",
+      "wordlist": "AWL",
+      "context_sentence": "Timber facades scatter reflections without obstructing pedestrian conversation.",
+      "meaning_vi": "cản trở, che khuất"
+    },
+    {
+      "term": "restoration",
+      "ipa": "/ˌres.tərˈeɪ.ʃən/",
+      "wordlist": "AWL",
+      "context_sentence": "Residents reported higher cognitive restoration in balanced soundscapes.",
+      "meaning_vi": "sự phục hồi (tinh thần/nhận thức)"
+    },
+    {
+      "term": "moderate",
+      "ipa": "/ˈmɒd.ər.ət/",
+      "wordlist": "NGSL",
+      "context_sentence": "Ambient sound levels remained moderate rather than artificially muted.",
+      "meaning_vi": "vừa phải, ôn hòa"
+    },
+    {
+      "term": "embedded",
+      "ipa": "/ɪmˈbed.ɪd/",
+      "wordlist": "AWL",
+      "context_sentence": "Informational sounds are embedded in vibrant urban environments.",
+      "meaning_vi": "được lồng ghép, gắn liền trong"
+    }
+  ]
+}

@@ -4,3 +4,6 @@
 -keep class uniffi.ielts_core.** { *; }
 -dontwarn java.awt.**
 -dontwarn com.sun.jna.**
+
+# Keep WorkManager worker constructors
+-keep class com.ieltsmastery.app.data.ApkDownloadWorker { *; }

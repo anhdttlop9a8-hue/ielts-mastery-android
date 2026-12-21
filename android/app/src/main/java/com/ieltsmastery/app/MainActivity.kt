@@ -9,7 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.ieltsmastery.app.ui.screen.VerticalSliceScreen
+import com.ieltsmastery.app.ui.screen.IeltsAppShell
 import com.ieltsmastery.app.ui.theme.IeltsMasteryTheme
 
 class MainActivity : ComponentActivity() {
@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
             val systemDark = isSystemInDarkTheme()
             var darkTheme by remember(systemDark) { mutableStateOf(systemDark) }
             IeltsMasteryTheme(darkTheme = darkTheme) {
-                VerticalSliceScreen(
+                IeltsAppShell(
                     darkTheme = darkTheme,
                     onToggleTheme = { darkTheme = !darkTheme },
                 )
