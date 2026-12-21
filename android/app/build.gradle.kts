@@ -93,8 +93,8 @@ ktlint {
     ignoreFailures.set(false)
     filter {
         exclude { element ->
-            element.file.path.contains("uniffi-generated") ||
-                element.file.path.contains("${java.io.File.separator}build${java.io.File.separator}")
+            val path = element.file.invariantSeparatorsPath
+            path.contains("uniffi-generated") || path.contains("/build/")
         }
     }
 }
