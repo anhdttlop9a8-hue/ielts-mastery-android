@@ -36,10 +36,10 @@ Run in GitHub Actions CI (or any Linux/macOS host with Android NDK installed):
 # 1. Build shared library into Android jniLibs (run from rust/ielts_core so cargo-ndk finds Cargo.toml)
 cd rust/ielts_core
 # Fast dev / primary device (Redmi arm64-v8a):
-cargo ndk -t arm64-v8a -p 29 -o ../../android/app/src/main/jniLibs build --release --lib
+cargo ndk -t arm64-v8a --platform 29 -o ../../android/app/src/main/jniLibs build --release --lib
 
 # Production release (both ABIs):
-cargo ndk -t arm64-v8a -t armeabi-v7a -p 29 -o ../../android/app/src/main/jniLibs build --release --lib
+cargo ndk -t arm64-v8a -t armeabi-v7a --platform 29 -o ../../android/app/src/main/jniLibs build --release --lib
 
 # 2. Generate Kotlin bindings directly from the compiled library
 cargo run --features bindgen-cli --bin uniffi-bindgen -- \

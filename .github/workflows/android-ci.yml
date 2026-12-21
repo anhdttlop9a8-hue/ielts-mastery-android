@@ -42,15 +42,16 @@ jobs:
       - name: Locate Android NDK
         id: ndk
         run: |
-          if [ -n "${ANDROID_NDK_LATEST_HOME:-}" ] && [ -d "$ANDROID_NDK_LATEST_HOME" ]; then
+          if [ -n "${ANDROID_NDK_ROOT:-}" ] && [ -d "$ANDROID_NDK_ROOT" ]; then
+            NDK_DIR="$ANDROID_NDK_ROOT"
+          elif [ -n "${ANDROID_NDK_LATEST_HOME:-}" ] && [ -d "$ANDROID_NDK_LATEST_HOME" ]; then
             NDK_DIR="$ANDROID_NDK_LATEST_HOME"
-          elif [ -n "${ANDROID_NDK_HOME:-}" ] && [ -d "$ANDROID_NDK_HOME" ]; then
-            NDK_DIR="$ANDROID_NDK_HOME"
           else
             NDK_DIR="$(ls -d "${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"/ndk/* 2>/dev/null | sort -V | tail -n 1)"
           fi
           echo "Using NDK: $NDK_DIR"
           echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_DIR" >> "$GITHUB_ENV"
 
       - name: Cross-compile libielts_core.so (arm64-v8a)
         working-directory: rust/ielts_core
@@ -58,7 +59,7 @@ jobs:
           mkdir -p ../../android/app/src/main/jniLibs
           cargo ndk \
             -t arm64-v8a \
-            -p 29 \
+            --platform 29 \
             -o ../../android/app/src/main/jniLibs \
             build --release --lib
           ls -lh ../../android/app/src/main/jniLibs/arm64-v8a/libielts_core.so
