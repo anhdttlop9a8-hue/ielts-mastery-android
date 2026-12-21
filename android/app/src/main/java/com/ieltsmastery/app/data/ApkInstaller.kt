@@ -12,7 +12,9 @@ import java.io.FileInputStream
 
 sealed interface ApkInstallLaunchResult {
     data object SessionCommitted : ApkInstallLaunchResult
+
     data object PermissionRequired : ApkInstallLaunchResult
+
     data class Failed(val message: String) : ApkInstallLaunchResult
 }
 

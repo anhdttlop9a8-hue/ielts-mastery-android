@@ -96,7 +96,7 @@ pub fn parse_catalog_json(catalog_json: &str) -> Result<Vec<PackCatalogEntry>, C
 
     serde_json::from_str::<Vec<PackCatalogEntry>>(catalog_json).map_err(|e| {
         CoreError::InvalidJson {
-            message: format!("Invalid pack catalog JSON: {e}"),
+            detail: format!("Invalid pack catalog JSON: {e}"),
         }
     })
 }

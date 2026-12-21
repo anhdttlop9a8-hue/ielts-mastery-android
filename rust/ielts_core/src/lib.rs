@@ -22,12 +22,12 @@ pub enum CoreError {
         value: f64,
         reason: String,
     },
-    #[error("SQLite database error: {message}")]
-    DatabaseError { message: String },
-    #[error("File I/O error: {message}")]
-    IoError { message: String },
-    #[error("Invalid JSON payload: {message}")]
-    InvalidJson { message: String },
+    #[error("SQLite database error: {detail}")]
+    DatabaseError { detail: String },
+    #[error("File I/O error: {detail}")]
+    IoError { detail: String },
+    #[error("Invalid JSON payload: {detail}")]
+    InvalidJson { detail: String },
     #[error("SHA-256 verification failed (expected {expected}, got {actual})")]
     ChecksumMismatch { expected: String, actual: String },
     #[error("Content Pack QA gate failed: {reason}")]
@@ -52,7 +52,7 @@ impl IeltsCoreEngine {
     #[uniffi::constructor]
     pub fn open(db_path: String) -> Result<Arc<Self>, CoreError> {
         let conn = Connection::open(&db_path).map_err(|e| CoreError::DatabaseError {
-            message: format!("Cannot open SQLite at {db_path}: {e}"),
+            detail: format!("Cannot open SQLite at {db_path}: {e}"),
         })?;
         db::init_database(&conn)?;
         Ok(Arc::new(Self {
@@ -62,7 +62,7 @@ impl IeltsCoreEngine {
 
     pub fn get_profile(&self) -> Result<UserProfileRecord, CoreError> {
         let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
-            message: "SQLite mutex poisoned".to_string(),
+            detail: "SQLite mutex poisoned".to_string(),
         })?;
         db::fetch_profile(&guard)
     }
@@ -74,14 +74,14 @@ impl IeltsCoreEngine {
         email: Option<String>,
     ) -> Result<UserProfileRecord, CoreError> {
         let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
-            message: "SQLite mutex poisoned".to_string(),
+            detail: "SQLite mutex poisoned".to_string(),
         })?;
         db::bind_google_account(&guard, &google_sub, &display_name, email.as_deref())
     }
 
     pub fn sign_out_to_guest(&self) -> Result<UserProfileRecord, CoreError> {
         let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
-            message: "SQLite mutex poisoned".to_string(),
+            detail: "SQLite mutex poisoned".to_string(),
         })?;
         db::disconnect_google_account(&guard)
     }
@@ -93,7 +93,7 @@ impl IeltsCoreEngine {
         effort_tier: String,
     ) -> Result<UserProfileRecord, CoreError> {
         let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
-            message: "SQLite mutex poisoned".to_string(),
+            detail: "SQLite mutex poisoned".to_string(),
         })?;
         db::update_learning_goal(&guard, current_band, target_band, &effort_tier)
     }
@@ -104,28 +104,28 @@ impl IeltsCoreEngine {
         expected_sha256: String,
     ) -> Result<InstalledPackRecord, CoreError> {
         let mut guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
-            message: "SQLite mutex poisoned".to_string(),
+            detail: "SQLite mutex poisoned".to_string(),
         })?;
         db::verify_and_install_pack_file(&mut guard, &file_path, &expected_sha256)
     }
 
     pub fn list_installed_packs(&self) -> Result<Vec<InstalledPackRecord>, CoreError> {
         let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
-            message: "SQLite mutex poisoned".to_string(),
+            detail: "SQLite mutex poisoned".to_string(),
         })?;
         db::query_installed_packs(&guard)
     }
 
     pub fn list_practice_items(&self) -> Result<Vec<PracticeItemSummary>, CoreError> {
         let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
-            message: "SQLite mutex poisoned".to_string(),
+            detail: "SQLite mutex poisoned".to_string(),
         })?;
         db::query_practice_items(&guard)
     }
 
     pub fn get_dashboard_stats(&self) -> Result<DashboardStats, CoreError> {
         let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
-            message: "SQLite mutex poisoned".to_string(),
+            detail: "SQLite mutex poisoned".to_string(),
         })?;
         db::query_dashboard_stats(&guard)
     }

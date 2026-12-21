@@ -33,13 +33,13 @@ pub struct UpdateCheckResult {
 
 pub fn compute_file_sha256(path: &Path) -> Result<String, CoreError> {
     let mut file = File::open(path).map_err(|e| CoreError::IoError {
-        message: format!("Cannot open {}: {e}", path.display()),
+        detail: format!("Cannot open {}: {e}", path.display()),
     })?;
     let mut hasher = Sha256::new();
     let mut buf = [0u8; 64 * 1024];
     loop {
         let n = file.read(&mut buf).map_err(|e| CoreError::IoError {
-            message: format!("Read failed for {}: {e}", path.display()),
+            detail: format!("Read failed for {}: {e}", path.display()),
         })?;
         if n == 0 {
             break;
@@ -74,13 +74,13 @@ pub fn evaluate_update_manifest(
 ) -> Result<UpdateCheckResult, CoreError> {
     let manifest: ReleaseManifest =
         serde_json::from_str(latest_json).map_err(|e| CoreError::InvalidJson {
-            message: format!("Invalid latest.json manifest: {e}"),
+            detail: format!("Invalid latest.json manifest: {e}"),
         })?;
 
     let sha_norm = manifest.sha256.trim().to_ascii_lowercase();
     if sha_norm.len() != 64 || !sha_norm.chars().all(|c| c.is_ascii_hexdigit()) {
         return Err(CoreError::InvalidJson {
-            message: "Manifest sha256 must be a valid 64-char hex digest".to_string(),
+            detail: "Manifest sha256 must be a valid 64-char hex digest".to_string(),
         });
     }
 

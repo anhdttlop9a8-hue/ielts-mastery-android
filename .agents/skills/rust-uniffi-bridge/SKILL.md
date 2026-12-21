@@ -26,7 +26,7 @@ Use proc-macro UniFFI (single source of truth in Rust, zero manual UDL drift):
   - Call `uniffi::setup_scaffolding!();` once at crate root.
   - Annotate exported functions with `#[uniffi::export]`, data structs with `#[derive(uniffi::Record)]`, enums with `#[derive(uniffi::Enum)]`, and stateful handles (SQLite DB, FSRS engine) with `#[derive(uniffi::Object)]`.
   - Keep FFI boundaries coarse-grained (pass structured records or JSON strings rather than chatty per-field calls).
-  - Never panic across FFI: return `Result<T, CoreError>` where `CoreError` derives `thiserror::Error` and `uniffi::Error`.
+  - Never panic across FFI: return `Result<T, CoreError>` where `CoreError` derives `thiserror::Error` and `uniffi::Error`. Never name a `uniffi::Error` variant field `message` (use `detail` or `reason`) so it does not collide with Kotlin `Throwable.message`.
 
 ## 2. Cross-Compilation (`cargo-ndk`) & Kotlin Bindings Generation
 

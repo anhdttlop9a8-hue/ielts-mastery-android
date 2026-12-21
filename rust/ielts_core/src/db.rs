@@ -41,7 +41,7 @@ fn now_unix_secs() -> i64 {
 
 fn map_db_err(err: rusqlite::Error) -> CoreError {
     CoreError::DatabaseError {
-        message: err.to_string(),
+        detail: err.to_string(),
     }
 }
 
@@ -189,7 +189,7 @@ pub fn bind_google_account(
 ) -> Result<UserProfileRecord, CoreError> {
     if google_sub.trim().is_empty() {
         return Err(CoreError::DatabaseError {
-            message: "google_sub cannot be empty".to_string(),
+            detail: "google_sub cannot be empty".to_string(),
         });
     }
     ensure_default_profile(conn)?;
@@ -251,14 +251,14 @@ pub fn verify_and_install_pack_file(
     let verified_sha = verify_file_digest(file_path, expected_sha256)?;
     let path = Path::new(file_path);
     let metadata = fs::metadata(path).map_err(|e| CoreError::IoError {
-        message: format!("Cannot stat {}: {e}", path.display()),
+        detail: format!("Cannot stat {}: {e}", path.display()),
     })?;
     let raw = fs::read_to_string(path).map_err(|e| CoreError::IoError {
-        message: format!("Cannot read pack {}: {e}", path.display()),
+        detail: format!("Cannot read pack {}: {e}", path.display()),
     })?;
     let payload: ContentPackPayload =
         serde_json::from_str(&raw).map_err(|e| CoreError::InvalidJson {
-            message: format!("Malformed Content Pack JSON: {e}"),
+            detail: format!("Malformed Content Pack JSON: {e}"),
         })?;
 
     validate_pack_payload(&payload)?;
@@ -309,7 +309,7 @@ pub fn verify_and_install_pack_file(
     for item in &payload.items {
         let questions_json =
             serde_json::to_string(&item.questions).map_err(|e| CoreError::InvalidJson {
-                message: e.to_string(),
+                detail: e.to_string(),
             })?;
         let evidence: Vec<&str> = item
             .questions
@@ -317,7 +317,7 @@ pub fn verify_and_install_pack_file(
             .map(|q| q.evidence_quote.as_str())
             .collect();
         let evidence_json = serde_json::to_string(&evidence).map_err(|e| CoreError::InvalidJson {
-            message: e.to_string(),
+            detail: e.to_string(),
         })?;
         tx.execute(
             "INSERT INTO practice_item

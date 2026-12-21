@@ -23,7 +23,9 @@ sealed interface GoogleAuthOutcome {
     ) : GoogleAuthOutcome
 
     data class NotConfigured(val message: String) : GoogleAuthOutcome
+
     data object Cancelled : GoogleAuthOutcome
+
     data class Failed(val message: String) : GoogleAuthOutcome
 }
 
