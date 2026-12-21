@@ -12,6 +12,7 @@ import uniffi.ielts_core.FsrsCardRecord
 import uniffi.ielts_core.FsrsReviewOutcome
 import uniffi.ielts_core.IeltsCoreEngine
 import uniffi.ielts_core.InstalledPackRecord
+import uniffi.ielts_core.ListeningSessionRecord
 import uniffi.ielts_core.MistakeLogRecord
 import uniffi.ielts_core.PackCatalogEntry
 import uniffi.ielts_core.PracticeItemSummary
@@ -21,9 +22,12 @@ import uniffi.ielts_core.ReadingPassageDetail
 import uniffi.ielts_core.ReadingSubmissionResult
 import uniffi.ielts_core.UpdateCheckResult
 import uniffi.ielts_core.UserProfileRecord
+import uniffi.ielts_core.WritingPromptRecord
 import uniffi.ielts_core.calculateOverallBand
 import uniffi.ielts_core.checkUpdateManifest
 import uniffi.ielts_core.coreDiagnostics
+import uniffi.ielts_core.listListeningSessions
+import uniffi.ielts_core.listWritingPrompts
 import uniffi.ielts_core.parsePackCatalog
 import java.io.File
 import java.io.FileOutputStream
@@ -124,6 +128,14 @@ class CoreRepository(context: Context) {
         includeAnswerKey: Boolean = true,
     ): String = withContext(Dispatchers.IO) {
         engine.exportReadingExamHtml(itemId, includeAnswerKey)
+    }
+
+    suspend fun getListeningSessions(): List<ListeningSessionRecord> = withContext(Dispatchers.IO) {
+        listListeningSessions()
+    }
+
+    suspend fun getWritingPrompts(): List<WritingPromptRecord> = withContext(Dispatchers.IO) {
+        listWritingPrompts()
     }
 
     suspend fun computeBand(

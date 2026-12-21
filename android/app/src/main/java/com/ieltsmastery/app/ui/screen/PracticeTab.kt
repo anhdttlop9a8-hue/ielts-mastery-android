@@ -36,15 +36,21 @@ import androidx.compose.ui.unit.dp
 import com.ieltsmastery.app.ui.theme.AcademicPalette
 import uniffi.ielts_core.BandCalculationResult
 import uniffi.ielts_core.CoreDiagnostics
+import uniffi.ielts_core.ListeningSessionRecord
 import uniffi.ielts_core.PracticeItemSummary
+import uniffi.ielts_core.WritingPromptRecord
 import java.util.Locale
 
 @Composable
 fun PracticeTab(
     practiceItems: List<PracticeItemSummary>,
+    listeningSessions: List<ListeningSessionRecord>,
+    writingPrompts: List<WritingPromptRecord>,
     darkTheme: Boolean,
     onOpenReadingItem: (String) -> Unit,
     onPrintReadingPdf: (String, String) -> Unit,
+    onOpenListeningSession: (ListeningSessionRecord) -> Unit,
+    onOpenWritingPrompt: (WritingPromptRecord) -> Unit,
     onJumpToRoadmap: () -> Unit,
     onComputeBand: (
         Double,
@@ -179,7 +185,124 @@ fun PracticeTab(
         HorizontalDivider(color = dividerColor)
         Spacer(modifier = Modifier.height(14.dp))
 
-        // 2. Official IELTS Band Calculator (Rust Core UniFFI)
+        // 2. Listening Multi-Accent (UK/US/AU/CA + Dictation + Shadowing)
+        Text(
+            text = "LISTENING · ĐA GIỌNG UK/US/AU/CA (${listeningSessions.size})",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        listeningSessions.forEach { session ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, dividerColor, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = session.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "Band ${String.format(Locale.US, "%.1f", session.bandLevel)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${session.accentMix} · ${session.segments.size} câu đồng bộ · " +
+                            "Dictation & Shadowing",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            onOpenListeningSession(session)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = Color.White,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Vào phòng nghe (Synced + Dictation)", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        HorizontalDivider(color = dividerColor)
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // 3. Writing Task 1 & Task 2 (Paragraph Builder + ML Kit OCR + 4-Criterion Grader)
+        Text(
+            text = "WRITING · TASK 1 & TASK 2 + ML KIT OCR (${writingPrompts.size})",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        writingPrompts.forEach { prompt ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, dividerColor, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+            ) {
+                Column {
+                    Text(
+                        text = prompt.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${prompt.taskType.replace('_', ' ')} · Tối thiểu ${prompt.minWords} từ · " +
+                            "Gõ trực tiếp hoặc Chụp bài viết tay OCR",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            onOpenWritingPrompt(prompt)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = Color.White,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Viết bài & Chấm 4 tiêu chí", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        HorizontalDivider(color = dividerColor)
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // 4. Official IELTS Band Calculator (Rust Core UniFFI)
         Text(
             text = "CÔNG CỤ CHẤM & LÀM TRÒN BAND CHUẨN IELTS (RUST CORE)",
             style = MaterialTheme.typography.labelMedium,

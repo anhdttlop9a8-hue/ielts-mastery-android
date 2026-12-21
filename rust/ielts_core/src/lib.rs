@@ -1,10 +1,12 @@
 mod band;
 mod db;
 mod fsrs;
+mod listening;
 mod pack;
 mod print_html;
 mod reading;
 mod updater;
+mod writing;
 
 use std::sync::{Arc, Mutex};
 
@@ -13,12 +15,19 @@ use rusqlite::Connection;
 pub use band::BandCalculationResult;
 pub use db::{DashboardStats, UserProfileRecord};
 pub use fsrs::{FsrsCardRecord, FsrsReviewOutcome};
+pub use listening::{
+    DictationGradeResult, ListeningQuestionRecord, ListeningSegmentRecord, ListeningSessionRecord,
+};
 pub use pack::{InstalledPackRecord, PackCatalogEntry, PracticeItemSummary};
 pub use reading::{
     MistakeLogRecord, ReadingAnswerInput, ReadingHighlightRecord, ReadingPassageDetail,
     ReadingQuestionGraded, ReadingQuestionRecord, ReadingSubmissionResult,
 };
 pub use updater::{ReleaseManifest, UpdateCheckResult};
+pub use writing::{
+    WritingBandUpgrade, WritingChartBar, WritingErrorSpan, WritingEvaluationResult,
+    WritingPromptRecord,
+};
 
 uniffi::setup_scaffolding!();
 
@@ -278,6 +287,39 @@ pub fn parse_pack_catalog(catalog_json: String) -> Result<Vec<PackCatalogEntry>,
     pack::parse_catalog_json(&catalog_json)
 }
 
+#[uniffi::export]
+pub fn list_listening_sessions() -> Vec<ListeningSessionRecord> {
+    listening::builtin_listening_sessions()
+}
+
+#[uniffi::export]
+pub fn grade_dictation_segment(expected_text: String, user_text: String) -> DictationGradeResult {
+    listening::grade_dictation(&expected_text, &user_text)
+}
+
+#[uniffi::export]
+pub fn list_writing_prompts() -> Vec<WritingPromptRecord> {
+    writing::builtin_writing_prompts()
+}
+
+#[uniffi::export]
+pub fn evaluate_writing_offline(
+    essay_text: String,
+    task_type: String,
+    min_words: i32,
+) -> WritingEvaluationResult {
+    writing::evaluate_writing_offline(&essay_text, &task_type, min_words)
+}
+
+#[uniffi::export]
+pub fn parse_writing_ai_response(
+    raw_json: String,
+    essay_text: String,
+    min_words: i32,
+) -> Result<WritingEvaluationResult, CoreError> {
+    writing::parse_writing_ai_json(&raw_json, &essay_text, min_words)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -285,7 +327,7 @@ mod tests {
     #[test]
     fn diagnostics_report_version_and_target() {
         let diag = core_diagnostics();
-        assert_eq!(diag.crate_version, "0.3.0");
+        assert_eq!(diag.crate_version, "0.4.0");
         assert!(!diag.target_arch.is_empty());
         assert!(!diag.target_os.is_empty());
     }

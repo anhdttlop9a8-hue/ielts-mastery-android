@@ -363,7 +363,7 @@ fun ReadingRoomScreen(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .padding(start = 12.dp, end = 12.dp, bottom = 2.dp)
                 .height(sheetHeightDp.value.dp)
                 .onGloballyPositioned { coords ->
                     sheetBounds = coords.boundsInRoot()

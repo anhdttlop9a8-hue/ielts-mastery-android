@@ -56,6 +56,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.ieltsmastery.app.ai.ByokWritingGrader
 import com.ieltsmastery.app.auth.GoogleAuthManager
 import com.ieltsmastery.app.auth.GoogleAuthOutcome
 import com.ieltsmastery.app.data.ApkDownloadWorker
@@ -76,6 +77,7 @@ import kotlinx.coroutines.launch
 import uniffi.ielts_core.DashboardStats
 import uniffi.ielts_core.FsrsCardRecord
 import uniffi.ielts_core.InstalledPackRecord
+import uniffi.ielts_core.ListeningSessionRecord
 import uniffi.ielts_core.MistakeLogRecord
 import uniffi.ielts_core.PackCatalogEntry
 import uniffi.ielts_core.PracticeItemSummary
@@ -83,6 +85,7 @@ import uniffi.ielts_core.ReadingHighlightRecord
 import uniffi.ielts_core.ReadingPassageDetail
 import uniffi.ielts_core.UpdateCheckResult
 import uniffi.ielts_core.UserProfileRecord
+import uniffi.ielts_core.WritingPromptRecord
 import java.io.File
 import java.util.UUID
 
@@ -98,6 +101,7 @@ fun IeltsAppShell(
     val repository = remember { CoreRepository(context) }
     val vault = remember { KeystoreVault(context) }
     val authManager = remember { GoogleAuthManager(context, vault) }
+    val writingGrader = remember { ByokWritingGrader(vault) }
     val workManager = remember { WorkManager.getInstance(context) }
 
     val detectedTier = remember { GlassTierResolver.detect(context) }
@@ -107,11 +111,15 @@ fun IeltsAppShell(
     var selectedTab by remember { mutableStateOf(AppTab.ROADMAP) }
     var activeReadingDetail by remember { mutableStateOf<ReadingPassageDetail?>(null) }
     var activeReadingHighlights by remember { mutableStateOf<List<ReadingHighlightRecord>>(emptyList()) }
+    var activeListeningSession by remember { mutableStateOf<ListeningSessionRecord?>(null) }
+    var activeWritingPrompt by remember { mutableStateOf<WritingPromptRecord?>(null) }
 
     var profile by remember { mutableStateOf<UserProfileRecord?>(null) }
     var stats by remember { mutableStateOf<DashboardStats?>(null) }
     var installedPacks by remember { mutableStateOf<List<InstalledPackRecord>>(emptyList()) }
     var practiceItems by remember { mutableStateOf<List<PracticeItemSummary>>(emptyList()) }
+    var listeningSessions by remember { mutableStateOf<List<ListeningSessionRecord>>(emptyList()) }
+    var writingPrompts by remember { mutableStateOf<List<WritingPromptRecord>>(emptyList()) }
     var dueFsrsCards by remember { mutableStateOf<List<FsrsCardRecord>>(emptyList()) }
     var mistakes by remember { mutableStateOf<List<MistakeLogRecord>>(emptyList()) }
     var catalog by remember { mutableStateOf<List<PackCatalogEntry>>(emptyList()) }
@@ -146,6 +154,8 @@ fun IeltsAppShell(
             stats = repository.getDashboardStats()
             installedPacks = repository.listInstalledPacks()
             practiceItems = repository.listPracticeItems()
+            listeningSessions = repository.getListeningSessions()
+            writingPrompts = repository.getWritingPrompts()
             dueFsrsCards = repository.listFsrsCards(onlyDue = true, limit = 50)
             mistakes = repository.listMistakeLogs(limit = 30)
         }
@@ -253,6 +263,28 @@ fun IeltsAppShell(
                 activeReadingDetail = null
                 scope.launch { reloadLocalState() }
             },
+        )
+        return
+    }
+
+    val openListening = activeListeningSession
+    if (openListening != null) {
+        ListeningRoomScreen(
+            session = openListening,
+            tier = activeTier,
+            darkTheme = darkTheme,
+            onExit = { activeListeningSession = null },
+        )
+        return
+    }
+
+    val openWriting = activeWritingPrompt
+    if (openWriting != null) {
+        WritingRoomScreen(
+            prompt = openWriting,
+            grader = writingGrader,
+            darkTheme = darkTheme,
+            onExit = { activeWritingPrompt = null },
         )
         return
     }
@@ -376,6 +408,8 @@ fun IeltsAppShell(
                 )
                 AppTab.PRACTICE -> PracticeTab(
                     practiceItems = practiceItems,
+                    listeningSessions = listeningSessions,
+                    writingPrompts = writingPrompts,
                     darkTheme = darkTheme,
                     onOpenReadingItem = { itemId ->
                         scope.launch {
@@ -390,6 +424,8 @@ fun IeltsAppShell(
                         }
                     },
                     onPrintReadingPdf = { itemId, title -> triggerReadingPrint(itemId, title) },
+                    onOpenListeningSession = { session -> activeListeningSession = session },
+                    onOpenWritingPrompt = { prompt -> activeWritingPrompt = prompt },
                     onJumpToRoadmap = { selectedTab = AppTab.ROADMAP },
                     onComputeBand = { l, r, w, s, callback ->
                         scope.launch {
