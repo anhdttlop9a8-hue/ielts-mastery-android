@@ -146,12 +146,14 @@ jobs:
           cp content-packs/stage1-foundation-sample.pack dist/
           cp content-packs/pack-catalog.json dist/
 
+          CHANGELOG="$(git log -1 --pretty=%s | sed 's/"/\\"/g')"
+
           cat > dist/latest.json <<EOF
           {
             "version_code": ${VERSION_CODE},
             "version_name": "${VERSION_NAME}",
             "tag": "${TAG_NAME}",
-            "changelog": "Milestone 1: 4-tab Liquid Glass Floating Bar, Focus Mode, SQLite offline engine, Credential Manager OAuth, Keystore BYOK Vault, SHA-256 Content Pack Manager & WorkManager Auto-Updater.",
+            "changelog": "${CHANGELOG}",
             "apk_url": "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG_NAME}/${APK_NAME}",
             "sha256": "${APK_SHA}",
             "min_sdk": 29

@@ -63,6 +63,7 @@ import com.ieltsmastery.app.data.ApkInstallLaunchResult
 import com.ieltsmastery.app.data.ApkInstaller
 import com.ieltsmastery.app.data.CoreRepository
 import com.ieltsmastery.app.data.InstallResultReceiver
+import com.ieltsmastery.app.print.AndroidExamPrinter
 import com.ieltsmastery.app.security.KeystoreVault
 import com.ieltsmastery.app.ui.components.AppTab
 import com.ieltsmastery.app.ui.components.FloatingGlassBottomBar
@@ -73,9 +74,13 @@ import com.ieltsmastery.app.ui.glass.liquidGlassBackdrop
 import com.ieltsmastery.app.ui.theme.AcademicPalette
 import kotlinx.coroutines.launch
 import uniffi.ielts_core.DashboardStats
+import uniffi.ielts_core.FsrsCardRecord
 import uniffi.ielts_core.InstalledPackRecord
+import uniffi.ielts_core.MistakeLogRecord
 import uniffi.ielts_core.PackCatalogEntry
 import uniffi.ielts_core.PracticeItemSummary
+import uniffi.ielts_core.ReadingHighlightRecord
+import uniffi.ielts_core.ReadingPassageDetail
 import uniffi.ielts_core.UpdateCheckResult
 import uniffi.ielts_core.UserProfileRecord
 import java.io.File
@@ -100,12 +105,15 @@ fun IeltsAppShell(
     val activeTier = tierOverride ?: detectedTier
 
     var selectedTab by remember { mutableStateOf(AppTab.ROADMAP) }
-    var isFocusMode by remember { mutableStateOf(false) }
+    var activeReadingDetail by remember { mutableStateOf<ReadingPassageDetail?>(null) }
+    var activeReadingHighlights by remember { mutableStateOf<List<ReadingHighlightRecord>>(emptyList()) }
 
     var profile by remember { mutableStateOf<UserProfileRecord?>(null) }
     var stats by remember { mutableStateOf<DashboardStats?>(null) }
     var installedPacks by remember { mutableStateOf<List<InstalledPackRecord>>(emptyList()) }
     var practiceItems by remember { mutableStateOf<List<PracticeItemSummary>>(emptyList()) }
+    var dueFsrsCards by remember { mutableStateOf<List<FsrsCardRecord>>(emptyList()) }
+    var mistakes by remember { mutableStateOf<List<MistakeLogRecord>>(emptyList()) }
     var catalog by remember { mutableStateOf<List<PackCatalogEntry>>(emptyList()) }
 
     var isLoadingCatalog by remember { mutableStateOf(false) }
@@ -138,6 +146,8 @@ fun IeltsAppShell(
             stats = repository.getDashboardStats()
             installedPacks = repository.listInstalledPacks()
             practiceItems = repository.listPracticeItems()
+            dueFsrsCards = repository.listFsrsCards(onlyDue = true, limit = 50)
+            mistakes = repository.listMistakeLogs(limit = 30)
         }
     }
 
@@ -157,12 +167,24 @@ fun IeltsAppShell(
         }
     }
 
+    fun triggerReadingPrint(itemId: String, title: String) {
+        scope.launch {
+            runCatching { repository.exportReadingExamHtml(itemId, includeAnswerKey = true) }
+                .onSuccess { html ->
+                    AndroidExamPrinter.printA4Html(
+                        activityContext = context,
+                        jobName = "IELTS_Reading_${title.replace(" ", "_")}",
+                        htmlContent = html,
+                    )
+                }
+        }
+    }
+
     LaunchedEffect(Unit) {
         reloadLocalState()
         refreshCatalog()
     }
 
-    // Observe WorkManager APK download + Rust SHA-256 verification progress
     LaunchedEffect(activeDownloadWorkId) {
         val id = activeDownloadWorkId ?: return@LaunchedEffect
         workManager.getWorkInfoByIdFlow(id).collect { info ->
@@ -189,11 +211,56 @@ fun IeltsAppShell(
         }
     }
 
+    // Full-screen Focus Mode Reading Room (automatically hides Floating Bottom Bar)
+    val openReading = activeReadingDetail
+    if (openReading != null) {
+        ReadingRoomScreen(
+            detail = openReading,
+            initialHighlights = activeReadingHighlights,
+            tier = activeTier,
+            darkTheme = darkTheme,
+            onSaveHighlight = { s, e, colorKey, note, cb ->
+                scope.launch {
+                    runCatching { repository.saveReadingHighlight(openReading.itemId, s, e, colorKey, note) }
+                        .onSuccess { saved ->
+                            activeReadingHighlights =
+                                activeReadingHighlights.filterNot { it.highlightId == saved.highlightId } + saved
+                            cb(saved)
+                        }
+                }
+            },
+            onSaveVocabToFsrs = { term, sentence, cb ->
+                scope.launch {
+                    runCatching { repository.addVocabToFsrs(term, sentence) }
+                        .onSuccess {
+                            reloadLocalState()
+                            cb("Đã lưu \"$term\" vào hàng đợi ôn tập FSRS-5!")
+                        }
+                        .onFailure { err -> cb("Lỗi lưu FSRS: ${err.message}") }
+                }
+            },
+            onSubmitAnswers = { answers, cb ->
+                scope.launch {
+                    runCatching { repository.submitReadingAnswers(openReading.itemId, answers) }
+                        .onSuccess { res ->
+                            reloadLocalState()
+                            cb(res)
+                        }
+                }
+            },
+            onPrintPdf = { triggerReadingPrint(openReading.itemId, openReading.title) },
+            onExit = {
+                activeReadingDetail = null
+                scope.launch { reloadLocalState() }
+            },
+        )
+        return
+    }
+
     var navBarBounds by remember { mutableStateOf(Rect.Zero) }
     val scrollState = rememberScrollState()
     val dividerColor = if (darkTheme) AcademicPalette.GlassDividerDark else AcademicPalette.GlassDividerLight
 
-    val effectiveGlassRect = if (isFocusMode) Rect.Zero else navBarBounds
     val dynamicLightPos = Offset(
         x = if (navBarBounds.width > 0f) {
             navBarBounds.left + navBarBounds.width * (0.2f + 0.2f * selectedTab.ordinal)
@@ -208,13 +275,12 @@ fun IeltsAppShell(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        // Layer 2: Academic Paper Canvas (refracts through the floating Liquid Glass Bottom Bar)
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .liquidGlassBackdrop(
                     tier = activeTier,
-                    glassRect = effectiveGlassRect,
+                    glassRect = navBarBounds,
                     cornerRadius = 28.dp,
                     lightPosition = dynamicLightPos,
                     darkTheme = darkTheme,
@@ -223,7 +289,6 @@ fun IeltsAppShell(
                 .statusBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 14.dp),
         ) {
-            // Clean non-wrapping editorial header (fixes M0 polish)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -238,7 +303,7 @@ fun IeltsAppShell(
                         softWrap = false,
                     )
                     Text(
-                        text = selectedTab.label + if (isFocusMode) " · Focus Mode" else " · Offline-First",
+                        text = "${selectedTab.label} · Offline-First",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -311,9 +376,21 @@ fun IeltsAppShell(
                 )
                 AppTab.PRACTICE -> PracticeTab(
                     practiceItems = practiceItems,
-                    isFocusMode = isFocusMode,
                     darkTheme = darkTheme,
-                    onToggleFocusMode = { enabled -> isFocusMode = enabled },
+                    onOpenReadingItem = { itemId ->
+                        scope.launch {
+                            runCatching {
+                                val detail = repository.getReadingPassage(itemId)
+                                val hl = repository.listReadingHighlights(itemId)
+                                detail to hl
+                            }.onSuccess { (detail, hl) ->
+                                activeReadingHighlights = hl
+                                activeReadingDetail = detail
+                            }
+                        }
+                    },
+                    onPrintReadingPdf = { itemId, title -> triggerReadingPrint(itemId, title) },
+                    onJumpToRoadmap = { selectedTab = AppTab.ROADMAP },
                     onComputeBand = { l, r, w, s, callback ->
                         scope.launch {
                             callback(runCatching { repository.computeBand(l, r, w, s) })
@@ -322,8 +399,19 @@ fun IeltsAppShell(
                 )
                 AppTab.ERROR_FSRS -> ErrorFsrsTab(
                     stats = stats,
+                    dueCards = dueFsrsCards,
+                    mistakes = mistakes,
                     installedPacks = installedPacks,
                     darkTheme = darkTheme,
+                    onReviewCard = { cardId, rating, cb ->
+                        scope.launch {
+                            runCatching { repository.reviewFsrsCard(cardId, rating) }
+                                .onSuccess { out ->
+                                    reloadLocalState()
+                                    cb(out)
+                                }
+                        }
+                    },
                     onJumpToRoadmap = { selectedTab = AppTab.ROADMAP },
                 )
                 AppTab.PROFILE -> ProfileTab(
@@ -392,7 +480,7 @@ fun IeltsAppShell(
                                     updateStatusMessage = if (res.updateAvailable) {
                                         "Có bản mới ${res.tag} (${res.latestVersionName})"
                                     } else {
-                                        "Đang ở bản mới nhất (${res.tag}). Bạn vẫn có thể kiểm chứng tải + SHA-256."
+                                        "Đang ở bản mới nhất (${res.tag})."
                                     }
                                 }
                                 .onFailure { err ->
@@ -414,11 +502,9 @@ fun IeltsAppShell(
                 )
             }
 
-            // Clearance for floating glass navigation bar
             Spacer(modifier = Modifier.height(120.dp))
         }
 
-        // Subtle paper scrim beneath status bar so scrolled text stays crisp (fixes M0 polish)
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -434,9 +520,8 @@ fun IeltsAppShell(
                 ),
         )
 
-        // Layer 1: Floating Liquid Glass Bottom Bar (hidden automatically in Focus Mode)
         AnimatedVisibility(
-            visible = !isFocusMode,
+            visible = true,
             enter = slideInVertically(
                 initialOffsetY = { it },
                 animationSpec = spring(
@@ -467,7 +552,6 @@ fun IeltsAppShell(
             )
         }
 
-        // Liquid Glass Update Dialog (WorkManager + Rust SHA-256 + PackageInstaller)
         val pendingUpdate = updateResult
         if (showUpdateDialog && pendingUpdate != null) {
             GlassUpdateDialog(

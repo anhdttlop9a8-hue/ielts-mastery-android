@@ -3,13 +3,13 @@
     {
       "pack_id": "stage1-foundation-sample",
       "stage": 1,
-      "version": "1.0.0",
-      "title": "Stage 1 · Foundation Starter Pack",
-      "description": "Mini Academic Reading (QA-verified verbatim evidence quotes + TFNG logic proofs) & 6 NGSL/AWL FSRS seed cards.",
-      "target_band_range": "0.0 → 5.5",
+      "version": "1.1.0",
+      "title": "Stage 1–3 · Academic Reading & FSRS Pack",
+      "description": "2 QA-verified Academic Reading passages (TFNG + Word-Limit Short Answer + MCQ with verbatim evidence quotes) & 10 NGSL/AWL FSRS seed cards.",
+      "target_band_range": "0.0 → 7.0",
       "download_url": "https://github.com/anhdttlop9a8-hue/ielts-mastery-android/releases/latest/download/stage1-foundation-sample.pack",
-      "sha256": "2b5476c1e97e64770b2440bf3d034865b57bef982d174cf0063ebf0cc8f520ab",
-      "size_bytes": 4556
+      "sha256": "738c0ec8dde3553444b8db25d1edd2163ad8af1d0bda1effd49c105e400260a5",
+      "size_bytes": 12318
     }
   ]
 }

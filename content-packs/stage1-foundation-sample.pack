@@ -1,9 +1,9 @@
 {
   "pack_id": "stage1-foundation-sample",
   "stage": 1,
-  "version": "1.0.0",
-  "title": "Stage 1 · Foundation Starter Pack",
-  "description": "Mini Academic Reading (QA-verified evidence quotes & TFNG logic proofs) + 6 NGSL/AWL seed cards for FSRS.",
+  "version": "1.1.0",
+  "title": "Stage 1–3 · Academic Reading & FSRS Pack",
+  "description": "2 QA-verified Academic Reading passages (TFNG + Word-Limit Short Answer + MCQ with verbatim evidence quotes) & 10 NGSL/AWL FSRS seed cards.",
   "items": [
     {
       "item_id": "s1-read-acoustic-01",
@@ -11,7 +11,7 @@
       "accent": "neutral",
       "band_level": 5.5,
       "title": "Urban Acoustic Landscapes",
-      "passage_text": "For much of the twentieth century, municipal planners treated urban sound exclusively as an engineering nuisance to be measured in decibels and suppressed behind concrete barriers. Yet recent acoustic ecology research demonstrates that human comfort in dense cities depends less on absolute silence than on the proportion of natural and informational sounds embedded in daily environments. Field studies conducted across courtyard districts in Copenhagen and Kyoto found that water channels, timber facades, and deciduous canopies scatter high-frequency traffic reflections without obstructing pedestrian conversation. Crucially, residents reported higher cognitive restoration when ambient sound levels remained moderate rather than artificially muted.",
+      "passage_text": "For much of the twentieth century, municipal planners treated urban sound exclusively as an engineering nuisance to be measured in decibels and suppressed behind concrete barriers. Yet recent acoustic ecology research demonstrates that human comfort in dense cities depends less on absolute silence than on the proportion of natural and informational sounds embedded in daily environments.\n\nField studies conducted across courtyard districts in Copenhagen and Kyoto found that water channels, timber facades, and deciduous canopies scatter high-frequency traffic reflections without obstructing pedestrian conversation. Crucially, residents reported higher cognitive restoration when ambient sound levels remained moderate rather than artificially muted.\n\nHowever, rapid urbanisation continues to replace permeable surfaces with glass towers that amplify street echoes. Architects therefore recommend combining porous paving materials with recessed transit corridors to protect public courtyards.",
       "questions": [
         {
           "question_id": "q1",
@@ -19,7 +19,7 @@
           "prompt": "Modern acoustic ecology suggests that complete silence is the main factor determining resident comfort in dense cities.",
           "answer": "FALSE",
           "evidence_quote": "human comfort in dense cities depends less on absolute silence than on the proportion of natural and informational sounds",
-          "logic_proof": "Direct contradiction: the passage explicitly states comfort depends LESS on absolute silence and more on the proportion of natural and informational sounds."
+          "logic_proof": "Direct contradiction: the passage states comfort depends LESS on absolute silence and more on the proportion of natural and informational sounds."
         },
         {
           "question_id": "q2",
@@ -27,7 +27,7 @@
           "prompt": "Natural elements such as trees and water features can reduce harsh traffic reflections while keeping speech clear.",
           "answer": "TRUE",
           "evidence_quote": "water channels, timber facades, and deciduous canopies scatter high-frequency traffic reflections without obstructing pedestrian conversation",
-          "logic_proof": "Direct paraphrase match: water channels + deciduous canopies scatter high-frequency traffic reflections without obstructing conversation."
+          "logic_proof": "Direct paraphrase match: water channels and deciduous canopies scatter traffic reflections without obstructing conversation."
         },
         {
           "question_id": "q3",
@@ -36,6 +36,72 @@
           "answer": "NOT GIVEN",
           "evidence_quote": "Field studies conducted across courtyard districts in Copenhagen and Kyoto found that water channels, timber facades, and deciduous canopies scatter high-frequency traffic reflections",
           "logic_proof": "No funding comparison between Kyoto and Copenhagen appears anywhere in the passage."
+        },
+        {
+          "question_id": "q4",
+          "question_type": "SHORT_ANSWER",
+          "prompt": "What urban trend replaces permeable surfaces with glass towers?",
+          "word_limit": 2,
+          "answer": "rapid urbanisation|rapid urbanization",
+          "evidence_quote": "rapid urbanisation continues to replace permeable surfaces with glass towers",
+          "logic_proof": "Accepts both UK ('rapid urbanisation') and US ('rapid urbanization') spellings within the 2-word limit."
+        }
+      ]
+    },
+    {
+      "item_id": "s3-read-icecores-02",
+      "skill": "reading",
+      "accent": "neutral",
+      "band_level": 7.0,
+      "title": "Deep Ice Cores and Ancient Atmospheric Memory",
+      "passage_text": "High on the East Antarctic Plateau, where annual snowfall rarely exceeds three centimetres of water equivalent, kilometres of compressed ice preserve an uninterrupted archive of Earth's ancient atmosphere. As delicate snowflakes accumulate and compact under their own weight, open snow gradually transforms into granular firn and eventually into impermeable glacial ice. Only when the ice reaches a depth of roughly sixty to one hundred metres do tiny air pockets seal off completely from the overlying surface air.\n\nThis delayed sealing mechanism creates a critical analytical challenge known as the gas-age versus ice-age offset. Because atmospheric gases can diffuse downward through porous firn for centuries before entrapment, the air enclosed within a given layer is consistently younger than the surrounding frozen water crystals. Glaciologists resolve this discrepancy by measuring isotopic ratios of nitrogen in trapped bubbles, allowing them to reconstruct firn thickness and synchronise records extracted from opposite hemispheres.\n\nEarly drilling expeditions in the 1960s relied on heavy thermal drills that melted narrow shafts through polar ice sheets, but intense heat frequently fractured brittle samples retrieved from high-pressure depths. Modern programmes instead employ electromechanical drills suspended on Kevlar cables and lubricated with low-viscosity fluids calibrated to match ambient hydrostatic pressure. Consequently, teams can extract continuous cylinders spanning more than 800,000 years of glacial-interglacial cycles without compromising trace-gas integrity.\n\nBeyond documenting carbon dioxide and methane swings, ice cores capture microscopic volcanic ash, wind-blown desert dust, and marine sea-salt aerosols. Sudden spikes in sulphate acidity act as precise chronological anchors, linking anonymous polar strata to historically documented eruptions such as Tambora in 1815. By cross-referencing these markers with tree-ring chronologies and ocean sediment cores, paleoclimatologists test whether modern climate models accurately capture abrupt regional shifts rather than merely gradual global averages.\n\nToday, international consortia are targeting sites near Dome C to recover 'Oldest Ice' extending back 1.5 million years. Researchers hope this extended record will illuminate the Mid-Pleistocene Transition, an enigmatic period when Earth's dominant glacial rhythm shifted abruptly from 41,000-year cycles to 100,000-year cycles despite negligible changes in orbital geometry.",
+      "questions": [
+        {
+          "question_id": "q1",
+          "question_type": "TFNG",
+          "prompt": "Air bubbles trapped in Antarctic ice are always the exact same age as the frozen water surrounding them.",
+          "answer": "FALSE",
+          "evidence_quote": "the air enclosed within a given layer is consistently younger than the surrounding frozen water crystals",
+          "logic_proof": "Direct contradiction: enclosed air is consistently YOUNGER than the surrounding ice due to diffusion through firn."
+        },
+        {
+          "question_id": "q2",
+          "question_type": "TFNG",
+          "prompt": "Modern electromechanical drills avoid the heat-induced sample fracturing common in 1960s thermal drilling.",
+          "answer": "TRUE",
+          "evidence_quote": "Early drilling expeditions in the 1960s relied on heavy thermal drills that melted narrow shafts through polar ice sheets, but intense heat frequently fractured brittle samples retrieved from high-pressure depths. Modern programmes instead employ electromechanical drills",
+          "logic_proof": "Passage contrasts 1960s thermal drills (which fractured brittle samples) with modern electromechanical drills preserving continuous cylinders."
+        },
+        {
+          "question_id": "q3",
+          "question_type": "TFNG",
+          "prompt": "Kevlar cables were originally invented specifically for Antarctic glaciology teams.",
+          "answer": "NOT GIVEN",
+          "evidence_quote": "Modern programmes instead employ electromechanical drills suspended on Kevlar cables",
+          "logic_proof": "Kevlar cables are mentioned as equipment used, with zero information about who invented Kevlar or why."
+        },
+        {
+          "question_id": "q4",
+          "question_type": "SHORT_ANSWER",
+          "prompt": "Which gas's isotopic ratios help glaciologists calculate past firn thickness?",
+          "word_limit": 1,
+          "answer": "nitrogen",
+          "evidence_quote": "Glaciologists resolve this discrepancy by measuring isotopic ratios of nitrogen in trapped bubbles, allowing them to reconstruct firn thickness",
+          "logic_proof": "Exact single-word detail directly stated in Paragraph 2."
+        },
+        {
+          "question_id": "q5",
+          "question_type": "MCQ",
+          "prompt": "Why are international consortia currently targeting 'Oldest Ice' near Dome C?",
+          "options": [
+            "A. To locate previously unknown volcanic eruptions from the nineteenth century",
+            "B. To understand why glacial cycles shifted from 41,000 to 100,000 years",
+            "C. To measure snowfall rates exceeding thirty centimetres per year",
+            "D. To replace Kevlar drilling cables with thermal drills"
+          ],
+          "answer": "B",
+          "evidence_quote": "Researchers hope this extended record will illuminate the Mid-Pleistocene Transition, an enigmatic period when Earth's dominant glacial rhythm shifted abruptly from 41,000-year cycles to 100,000-year cycles",
+          "logic_proof": "Option B directly paraphrases illuminating the Mid-Pleistocene Transition shift from 41,000-year to 100,000-year cycles."
         }
       ]
     }
@@ -82,6 +148,34 @@
       "wordlist": "AWL",
       "context_sentence": "Informational sounds are embedded in vibrant urban environments.",
       "meaning_vi": "được lồng ghép, gắn liền trong"
+    },
+    {
+      "term": "discrepancy",
+      "ipa": "/dɪˈskrep.ən.si/",
+      "wordlist": "AWL",
+      "context_sentence": "Glaciologists resolve this discrepancy by measuring nitrogen isotopes.",
+      "meaning_vi": "sự chênh lệch, sai biệt"
+    },
+    {
+      "term": "impermeable",
+      "ipa": "/ɪmˈpɜːr.mi.ə.bəl/",
+      "wordlist": "AWL",
+      "context_sentence": "Open snow gradually transforms into impermeable glacial ice.",
+      "meaning_vi": "không thấm nước/khí"
+    },
+    {
+      "term": "chronological",
+      "ipa": "/ˌkrɒn.əˈlɒdʒ.ɪ.kəl/",
+      "wordlist": "ACL",
+      "context_sentence": "Spikes in acidity act as precise chronological anchors for polar strata.",
+      "meaning_vi": "theo trình tự thời gian"
+    },
+    {
+      "term": "negligible",
+      "ipa": "/ˈneɡ.lɪ.dʒə.bəl/",
+      "wordlist": "AWL",
+      "context_sentence": "Glacial cycles shifted despite negligible changes in orbital geometry.",
+      "meaning_vi": "không đáng kể"
     }
   ]
 }

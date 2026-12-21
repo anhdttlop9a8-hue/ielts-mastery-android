@@ -20,6 +20,10 @@ pub struct PackReadingQuestion {
     pub question_id: String,
     pub question_type: String,
     pub prompt: String,
+    #[serde(default)]
+    pub word_limit: Option<i32>,
+    #[serde(default)]
+    pub options: Vec<String>,
     pub answer: String,
     pub evidence_quote: String,
     #[serde(default)]
@@ -173,8 +177,8 @@ mod tests {
         let payload: ContentPackPayload = serde_json::from_str(raw).unwrap();
         validate_pack_payload(&payload).expect("Sample pack must pass Reading QA gate");
         assert_eq!(payload.stage, 1);
-        assert!(!payload.items.is_empty());
-        assert!(!payload.vocab_seeds.is_empty());
+        assert!(payload.items.len() >= 2);
+        assert!(payload.vocab_seeds.len() >= 8);
     }
 
     #[test]
@@ -196,6 +200,8 @@ mod tests {
                     question_id: "q1".to_string(),
                     question_type: "TFNG".to_string(),
                     prompt: "Heat accelerates evaporation.".to_string(),
+                    word_limit: None,
+                    options: vec![],
                     answer: "TRUE".to_string(),
                     evidence_quote: "This sentence is fabricated".to_string(),
                     logic_proof: Some("Matches passage".to_string()),

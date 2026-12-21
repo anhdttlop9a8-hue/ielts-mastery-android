@@ -21,10 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,7 +34,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ieltsmastery.app.ui.theme.AcademicPalette
-import kotlinx.coroutines.delay
 import uniffi.ielts_core.BandCalculationResult
 import uniffi.ielts_core.CoreDiagnostics
 import uniffi.ielts_core.PracticeItemSummary
@@ -45,9 +42,10 @@ import java.util.Locale
 @Composable
 fun PracticeTab(
     practiceItems: List<PracticeItemSummary>,
-    isFocusMode: Boolean,
     darkTheme: Boolean,
-    onToggleFocusMode: (Boolean) -> Unit,
+    onOpenReadingItem: (String) -> Unit,
+    onPrintReadingPdf: (String, String) -> Unit,
+    onJumpToRoadmap: () -> Unit,
     onComputeBand: (
         Double,
         Double,
@@ -59,14 +57,6 @@ fun PracticeTab(
     val view = LocalView.current
     val dividerColor = if (darkTheme) AcademicPalette.GlassDividerDark else AcademicPalette.GlassDividerLight
 
-    var remainingSeconds by remember(isFocusMode) { mutableIntStateOf(20 * 60) }
-    LaunchedEffect(isFocusMode) {
-        while (isFocusMode && remainingSeconds > 0) {
-            delay(1000L)
-            remainingSeconds -= 1
-        }
-    }
-
     var listening by remember { mutableDoubleStateOf(7.0) }
     var reading by remember { mutableDoubleStateOf(7.0) }
     var writing by remember { mutableDoubleStateOf(6.5) }
@@ -76,100 +66,9 @@ fun PracticeTab(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        // Focus Mode Bar (hides Floating Bottom Bar when active)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(
-                    width = if (isFocusMode) 1.5.dp else 1.dp,
-                    color = if (isFocusMode) MaterialTheme.colorScheme.primary else dividerColor,
-                    shape = RoundedCornerShape(18.dp),
-                )
-                .padding(16.dp),
-        ) {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isFocusMode) "FOCUS MODE ĐANG BẬT" else "CHẾ ĐỘ PHÒNG THI (FOCUS MODE)",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        val mins = remainingSeconds / 60
-                        val secs = remainingSeconds % 60
-                        val clock = String.format(Locale.US, "%02d:%02d", mins, secs)
-                        Text(
-                            text = if (isFocusMode) "Đếm ngược: $clock" else "Ẩn thanh điều hướng khi bấm giờ",
-                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    if (isFocusMode) {
-                        OutlinedButton(
-                            onClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                onToggleFocusMode(false)
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                        ) {
-                            Text("Thoát Focus")
-                        }
-                    } else {
-                        Button(
-                            onClick = {
-                                val fb = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                    HapticFeedbackConstants.CONFIRM
-                                } else {
-                                    HapticFeedbackConstants.VIRTUAL_KEY
-                                }
-                                view.performHapticFeedback(fb)
-                                onToggleFocusMode(true)
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = Color.White,
-                            ),
-                        ) {
-                            Text("Bật Focus")
-                        }
-                    }
-                }
-
-                if (isFocusMode) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    HorizontalDivider(color = dividerColor)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Academic Paper Canvas (Nền giấy chống mỏi mắt · line-height 1.7)",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "For much of the twentieth century, municipal planners treated urban sound " +
-                            "exclusively as an engineering nuisance to be measured in decibels and suppressed " +
-                            "behind concrete barriers. Yet recent acoustic ecology research demonstrates that " +
-                            "human comfort in dense cities depends less on absolute silence than on the " +
-                            "proportion of natural and informational sounds embedded in daily environments.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Installed Offline Practice Items (loaded live from SQLite)
+        // 1. Flagship Academic Reading Passages (Offline SQLite + Draggable Glass Sheet + A4 PDF)
         Text(
-            text = "BÀI LUYỆN OFFLINE ĐÃ TẢI (${practiceItems.size})",
+            text = "ACADEMIC READING · BÀI LUYỆN OFFLINE (${practiceItems.size})",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
         )
@@ -179,33 +78,47 @@ fun PracticeTab(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, dividerColor, RoundedCornerShape(14.dp))
-                    .padding(14.dp),
+                    .border(1.dp, dividerColor, RoundedCornerShape(16.dp))
+                    .padding(16.dp),
             ) {
-                Text(
-                    text = "Chưa có bài luyện offline nào. Vào tab \"Lộ trình\" tải " +
-                        "Stage 1 Starter Pack để dùng offline ngay.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Column {
+                    Text(
+                        text = "Chưa có bài đọc offline nào trong SQLite. Vào tab Lộ trình tải " +
+                            "Stage 1–3 Pack để luyện Reading & xuất PDF A4 ngay.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = onJumpToRoadmap,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = Color.White,
+                        ),
+                    ) {
+                        Text("Đi tới kho Content Packs")
+                    }
+                }
             }
         } else {
             practiceItems.forEach { item ->
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 10.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .padding(bottom = 12.dp)
+                        .clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, dividerColor, RoundedCornerShape(14.dp))
+                        .border(1.dp, dividerColor, RoundedCornerShape(16.dp))
                         .padding(14.dp),
                 ) {
                     Column {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = item.title,
@@ -223,20 +136,50 @@ fun PracticeTab(
                         val skillUpper = item.skill.uppercase(Locale.US)
                         Text(
                             text = "$skillUpper · ${item.questionCount} câu (QA Verified) · " +
-                                "Pack ${item.packId}",
+                                "Highlight 3 màu + Bằng chứng",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button(
+                                onClick = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    onOpenReadingItem(item.itemId)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = Color.White,
+                                ),
+                                modifier = Modifier.weight(1.3f),
+                            ) {
+                                Text("Làm bài (Focus Mode)", style = MaterialTheme.typography.labelLarge)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    onPrintReadingPdf(item.itemId, item.title)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(0.9f),
+                            ) {
+                                Text("In PDF A4")
+                            }
+                        }
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         HorizontalDivider(color = dividerColor)
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Official IELTS Band Calculator (Rust Core UniFFI)
+        // 2. Official IELTS Band Calculator (Rust Core UniFFI)
         Text(
             text = "CÔNG CỤ CHẤM & LÀM TRÒN BAND CHUẨN IELTS (RUST CORE)",
             style = MaterialTheme.typography.labelMedium,

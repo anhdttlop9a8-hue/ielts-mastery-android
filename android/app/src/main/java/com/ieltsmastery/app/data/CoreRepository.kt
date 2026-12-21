@@ -8,10 +8,17 @@ import kotlinx.coroutines.withContext
 import uniffi.ielts_core.BandCalculationResult
 import uniffi.ielts_core.CoreDiagnostics
 import uniffi.ielts_core.DashboardStats
+import uniffi.ielts_core.FsrsCardRecord
+import uniffi.ielts_core.FsrsReviewOutcome
 import uniffi.ielts_core.IeltsCoreEngine
 import uniffi.ielts_core.InstalledPackRecord
+import uniffi.ielts_core.MistakeLogRecord
 import uniffi.ielts_core.PackCatalogEntry
 import uniffi.ielts_core.PracticeItemSummary
+import uniffi.ielts_core.ReadingAnswerInput
+import uniffi.ielts_core.ReadingHighlightRecord
+import uniffi.ielts_core.ReadingPassageDetail
+import uniffi.ielts_core.ReadingSubmissionResult
 import uniffi.ielts_core.UpdateCheckResult
 import uniffi.ielts_core.UserProfileRecord
 import uniffi.ielts_core.calculateOverallBand
@@ -65,6 +72,58 @@ class CoreRepository(context: Context) {
 
     suspend fun getDashboardStats(): DashboardStats = withContext(Dispatchers.IO) {
         engine.getDashboardStats()
+    }
+
+    suspend fun getReadingPassage(itemId: String): ReadingPassageDetail = withContext(Dispatchers.IO) {
+        engine.getReadingPassage(itemId)
+    }
+
+    suspend fun submitReadingAnswers(
+        itemId: String,
+        answers: List<ReadingAnswerInput>,
+    ): ReadingSubmissionResult = withContext(Dispatchers.IO) {
+        engine.submitReadingAnswers(itemId, answers)
+    }
+
+    suspend fun saveReadingHighlight(
+        itemId: String,
+        startUtf16: Int,
+        endUtf16: Int,
+        colorKey: String,
+        note: String,
+    ): ReadingHighlightRecord = withContext(Dispatchers.IO) {
+        engine.saveReadingHighlight(itemId, startUtf16, endUtf16, colorKey, note)
+    }
+
+    suspend fun listReadingHighlights(itemId: String): List<ReadingHighlightRecord> = withContext(Dispatchers.IO) {
+        engine.listReadingHighlights(itemId)
+    }
+
+    suspend fun deleteReadingHighlight(highlightId: String) = withContext(Dispatchers.IO) {
+        engine.deleteReadingHighlight(highlightId)
+    }
+
+    suspend fun addVocabToFsrs(term: String, contextSentence: String): FsrsCardRecord = withContext(Dispatchers.IO) {
+        engine.addVocabToFsrs(term, contextSentence)
+    }
+
+    suspend fun listFsrsCards(onlyDue: Boolean, limit: Int = 40): List<FsrsCardRecord> = withContext(Dispatchers.IO) {
+        engine.listFsrsCards(onlyDue, limit)
+    }
+
+    suspend fun reviewFsrsCard(cardId: String, rating: Int): FsrsReviewOutcome = withContext(Dispatchers.IO) {
+        engine.reviewFsrsCard(cardId, rating)
+    }
+
+    suspend fun listMistakeLogs(limit: Int = 30): List<MistakeLogRecord> = withContext(Dispatchers.IO) {
+        engine.listMistakeLogs(limit)
+    }
+
+    suspend fun exportReadingExamHtml(
+        itemId: String,
+        includeAnswerKey: Boolean = true,
+    ): String = withContext(Dispatchers.IO) {
+        engine.exportReadingExamHtml(itemId, includeAnswerKey)
     }
 
     suspend fun computeBand(

@@ -1,8 +1,8 @@
 [package]
 name = "ielts_core"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
-description = "Offline-first Rust core engine for IELTS Mastery Android (scoring, SQLite, Content Pack QA, Auto-Updater, FSRS)"
+description = "Offline-first Rust core engine for IELTS Mastery Android (scoring, SQLite, FSRS-5, Reading QA, Print HTML, VAD)"
 
 [lib]
 name = "ielts_core"

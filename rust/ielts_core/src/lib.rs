@@ -1,6 +1,9 @@
 mod band;
 mod db;
+mod fsrs;
 mod pack;
+mod print_html;
+mod reading;
 mod updater;
 
 use std::sync::{Arc, Mutex};
@@ -9,7 +12,12 @@ use rusqlite::Connection;
 
 pub use band::BandCalculationResult;
 pub use db::{DashboardStats, UserProfileRecord};
+pub use fsrs::{FsrsCardRecord, FsrsReviewOutcome};
 pub use pack::{InstalledPackRecord, PackCatalogEntry, PracticeItemSummary};
+pub use reading::{
+    MistakeLogRecord, ReadingAnswerInput, ReadingHighlightRecord, ReadingPassageDetail,
+    ReadingQuestionGraded, ReadingQuestionRecord, ReadingSubmissionResult,
+};
 pub use updater::{ReleaseManifest, UpdateCheckResult};
 
 uniffi::setup_scaffolding!();
@@ -129,6 +137,106 @@ impl IeltsCoreEngine {
         })?;
         db::query_dashboard_stats(&guard)
     }
+
+    pub fn get_reading_passage(&self, item_id: String) -> Result<ReadingPassageDetail, CoreError> {
+        let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::fetch_reading_passage_detail(&guard, &item_id)
+    }
+
+    pub fn submit_reading_answers(
+        &self,
+        item_id: String,
+        answers: Vec<ReadingAnswerInput>,
+    ) -> Result<ReadingSubmissionResult, CoreError> {
+        let mut guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::submit_reading_attempt(&mut guard, &item_id, &answers)
+    }
+
+    pub fn save_reading_highlight(
+        &self,
+        item_id: String,
+        start_utf16: i32,
+        end_utf16: i32,
+        color_key: String,
+        note: String,
+    ) -> Result<ReadingHighlightRecord, CoreError> {
+        let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::save_highlight(&guard, &item_id, start_utf16, end_utf16, &color_key, &note)
+    }
+
+    pub fn list_reading_highlights(
+        &self,
+        item_id: String,
+    ) -> Result<Vec<ReadingHighlightRecord>, CoreError> {
+        let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::query_highlights(&guard, &item_id)
+    }
+
+    pub fn delete_reading_highlight(&self, highlight_id: String) -> Result<(), CoreError> {
+        let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::remove_highlight(&guard, &highlight_id)
+    }
+
+    pub fn add_vocab_to_fsrs(
+        &self,
+        term: String,
+        context_sentence: String,
+    ) -> Result<FsrsCardRecord, CoreError> {
+        let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::add_custom_fsrs_card(&guard, &term, &context_sentence)
+    }
+
+    pub fn list_fsrs_cards(
+        &self,
+        only_due: bool,
+        limit: i32,
+    ) -> Result<Vec<FsrsCardRecord>, CoreError> {
+        let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::query_fsrs_cards(&guard, only_due, limit)
+    }
+
+    pub fn review_fsrs_card(
+        &self,
+        card_id: String,
+        rating: i32,
+    ) -> Result<FsrsReviewOutcome, CoreError> {
+        let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::apply_fsrs_review(&guard, &card_id, rating)
+    }
+
+    pub fn list_mistake_logs(&self, limit: i32) -> Result<Vec<MistakeLogRecord>, CoreError> {
+        let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::query_mistake_logs(&guard, limit)
+    }
+
+    pub fn export_reading_exam_html(
+        &self,
+        item_id: String,
+        include_answer_key: bool,
+    ) -> Result<String, CoreError> {
+        let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::build_reading_print_html(&guard, &item_id, include_answer_key)
+    }
 }
 
 #[uniffi::export]
@@ -177,7 +285,7 @@ mod tests {
     #[test]
     fn diagnostics_report_version_and_target() {
         let diag = core_diagnostics();
-        assert_eq!(diag.crate_version, "0.2.0");
+        assert_eq!(diag.crate_version, "0.3.0");
         assert!(!diag.target_arch.is_empty());
         assert!(!diag.target_os.is_empty());
     }

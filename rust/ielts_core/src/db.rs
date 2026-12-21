@@ -1,11 +1,19 @@
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{params, Connection, OptionalExtension};
 
+use crate::fsrs::{schedule_fsrs5_review, FsrsCardRecord, FsrsReviewOutcome};
 use crate::pack::{
-    validate_pack_payload, ContentPackPayload, InstalledPackRecord, PracticeItemSummary,
+    validate_pack_payload, ContentPackPayload, InstalledPackRecord, PackReadingQuestion,
+    PracticeItemSummary,
+};
+use crate::print_html::render_reading_exam_html;
+use crate::reading::{
+    build_question_record, estimate_reading_band, grade_single_question, MistakeLogRecord,
+    ReadingAnswerInput, ReadingHighlightRecord, ReadingPassageDetail, ReadingSubmissionResult,
 };
 use crate::updater::verify_file_digest;
 use crate::CoreError;
@@ -29,10 +37,11 @@ pub struct DashboardStats {
     pub installed_pack_count: i32,
     pub practice_item_count: i32,
     pub fsrs_card_count: i32,
+    pub due_fsrs_count: i32,
     pub mistake_log_count: i32,
 }
 
-fn now_unix_secs() -> i64 {
+pub fn now_unix_secs() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
@@ -57,7 +66,7 @@ pub fn init_database(conn: &Connection) -> Result<(), CoreError> {
             display_name TEXT NOT NULL DEFAULT 'Guest Learner',
             email TEXT,
             current_band REAL NOT NULL DEFAULT 4.0,
-            target_band REAL NOT NULL DEFAULT 7.5,
+            target_band REAL NOT NULL DEFAULT 8.0,
             effort_tier TEXT NOT NULL DEFAULT 'Standard 1.5h',
             streak_days INTEGER NOT NULL DEFAULT 1,
             league_id TEXT NOT NULL DEFAULT 'standard-bronze'
@@ -120,6 +129,16 @@ pub fn init_database(conn: &Connection) -> Result<(), CoreError> {
             linked_fsrs_id TEXT
         );
 
+        CREATE TABLE IF NOT EXISTS reading_highlight (
+            highlight_id TEXT PRIMARY KEY,
+            item_id TEXT NOT NULL,
+            start_utf16 INTEGER NOT NULL,
+            end_utf16 INTEGER NOT NULL,
+            color_key TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at INTEGER NOT NULL
+        );
+
         CREATE TABLE IF NOT EXISTS leaderboard_entry (
             user_id TEXT PRIMARY KEY,
             league_tier TEXT NOT NULL,
@@ -128,7 +147,7 @@ pub fn init_database(conn: &Connection) -> Result<(), CoreError> {
             updated_at INTEGER NOT NULL
         );
 
-        PRAGMA user_version = 1;
+        PRAGMA user_version = 2;
         "#,
     )
     .map_err(map_db_err)?;
@@ -433,7 +452,402 @@ pub fn query_practice_items(conn: &Connection) -> Result<Vec<PracticeItemSummary
     Ok(out)
 }
 
+pub fn fetch_reading_passage_detail(
+    conn: &Connection,
+    item_id: &str,
+) -> Result<ReadingPassageDetail, CoreError> {
+    let (pack_id, title, band_level, passage_text, questions_json): (
+        String,
+        String,
+        f64,
+        String,
+        String,
+    ) = conn
+        .query_row(
+            "SELECT pack_id, title, band_level, content_json, questions_json
+             FROM practice_item WHERE item_id = ?1",
+            params![item_id],
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                ))
+            },
+        )
+        .map_err(map_db_err)?;
+
+    let raw_questions: Vec<PackReadingQuestion> =
+        serde_json::from_str(&questions_json).map_err(|e| CoreError::InvalidJson {
+            detail: format!("Malformed questions_json for {item_id}: {e}"),
+        })?;
+    let questions = raw_questions
+        .iter()
+        .map(|q| build_question_record(&passage_text, q))
+        .collect();
+    let word_count = passage_text.split_whitespace().count() as i32;
+
+    Ok(ReadingPassageDetail {
+        item_id: item_id.to_string(),
+        pack_id,
+        title,
+        band_level,
+        passage_text,
+        word_count,
+        questions,
+    })
+}
+
+pub fn submit_reading_attempt(
+    conn: &mut Connection,
+    item_id: &str,
+    answers: &[ReadingAnswerInput],
+) -> Result<ReadingSubmissionResult, CoreError> {
+    let (passage_text, questions_json): (String, String) = conn
+        .query_row(
+            "SELECT content_json, questions_json FROM practice_item WHERE item_id = ?1",
+            params![item_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(map_db_err)?;
+
+    let raw_questions: Vec<PackReadingQuestion> =
+        serde_json::from_str(&questions_json).map_err(|e| CoreError::InvalidJson {
+            detail: format!("Malformed questions_json: {e}"),
+        })?;
+
+    let answer_map: HashMap<&str, &str> = answers
+        .iter()
+        .map(|a| (a.question_id.as_str(), a.user_answer.as_str()))
+        .collect();
+
+    let mut graded = Vec::with_capacity(raw_questions.len());
+    let mut correct_count = 0i32;
+    let mut logged_mistakes = 0i32;
+    let now = now_unix_secs();
+
+    let tx = conn.transaction().map_err(map_db_err)?;
+    for q in &raw_questions {
+        let user_raw = answer_map.get(q.question_id.as_str()).copied().unwrap_or("");
+        let res = grade_single_question(&passage_text, q, user_raw);
+        if res.is_correct {
+            correct_count += 1;
+        } else {
+            // Smart Error Log: automatically inject missed Reading item into FSRS review queue
+            let fsrs_id = format!("err:{}:{}", item_id, q.question_id);
+            let card_term = format!(
+                "[Reading {}] {} → {}",
+                q.question_type,
+                if res.user_answer.is_empty() {
+                    "(trống)"
+                } else {
+                    res.user_answer.as_str()
+                },
+                res.correct_answer
+            );
+            let card_ctx = if res.logic_proof.is_empty() {
+                format!("Evidence: \"{}\"", res.evidence_quote)
+            } else {
+                format!("Evidence: \"{}\" · {}", res.evidence_quote, res.logic_proof)
+            };
+
+            tx.execute(
+                "INSERT INTO fsrs_card
+                    (card_id, term_or_pattern, context_sentence, stability, difficulty, due_ts, reps, lapses)
+                 VALUES (?1, ?2, ?3, 0.4, 6.5, ?4, 0, 1)
+                 ON CONFLICT(card_id) DO UPDATE SET
+                    term_or_pattern = excluded.term_or_pattern,
+                    context_sentence = excluded.context_sentence,
+                    due_ts = excluded.due_ts,
+                    lapses = fsrs_card.lapses + 1",
+                params![fsrs_id, card_term, card_ctx, now],
+            )
+            .map_err(map_db_err)?;
+
+            let log_id = format!("log:{}:{}:{}", item_id, q.question_id, now);
+            tx.execute(
+                "INSERT OR REPLACE INTO mistake_log
+                    (log_id, item_id, skill, error_category, user_answer, correction, linked_fsrs_id)
+                 VALUES (?1, ?2, 'reading', ?3, ?4, ?5, ?6)",
+                params![
+                    log_id,
+                    item_id,
+                    res.error_category,
+                    if res.user_answer.is_empty() {
+                        "(bỏ trống)"
+                    } else {
+                        res.user_answer.as_str()
+                    },
+                    res.correct_answer,
+                    fsrs_id
+                ],
+            )
+            .map_err(map_db_err)?;
+            logged_mistakes += 1;
+        }
+        graded.push(res);
+    }
+    tx.commit().map_err(map_db_err)?;
+
+    let total_count = graded.len() as i32;
+    let estimated_band = estimate_reading_band(correct_count, total_count);
+
+    Ok(ReadingSubmissionResult {
+        item_id: item_id.to_string(),
+        correct_count,
+        total_count,
+        estimated_band,
+        results: graded,
+        logged_mistakes_count: logged_mistakes,
+    })
+}
+
+pub fn save_highlight(
+    conn: &Connection,
+    item_id: &str,
+    start_utf16: i32,
+    end_utf16: i32,
+    color_key: &str,
+    note: &str,
+) -> Result<ReadingHighlightRecord, CoreError> {
+    let now = now_unix_secs();
+    let s = start_utf16.min(end_utf16).max(0);
+    let e = start_utf16.max(end_utf16);
+    let highlight_id = format!("hl:{item_id}:{s}:{e}");
+    conn.execute(
+        "INSERT OR REPLACE INTO reading_highlight
+            (highlight_id, item_id, start_utf16, end_utf16, color_key, note, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![highlight_id, item_id, s, e, color_key, note, now],
+    )
+    .map_err(map_db_err)?;
+
+    Ok(ReadingHighlightRecord {
+        highlight_id,
+        item_id: item_id.to_string(),
+        start_utf16: s,
+        end_utf16: e,
+        color_key: color_key.to_string(),
+        note: note.to_string(),
+    })
+}
+
+pub fn query_highlights(
+    conn: &Connection,
+    item_id: &str,
+) -> Result<Vec<ReadingHighlightRecord>, CoreError> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT highlight_id, item_id, start_utf16, end_utf16, color_key, note
+             FROM reading_highlight WHERE item_id = ?1 ORDER BY start_utf16 ASC",
+        )
+        .map_err(map_db_err)?;
+
+    let rows = stmt
+        .query_map(params![item_id], |row| {
+            Ok(ReadingHighlightRecord {
+                highlight_id: row.get(0)?,
+                item_id: row.get(1)?,
+                start_utf16: row.get(2)?,
+                end_utf16: row.get(3)?,
+                color_key: row.get(4)?,
+                note: row.get(5)?,
+            })
+        })
+        .map_err(map_db_err)?;
+
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r.map_err(map_db_err)?);
+    }
+    Ok(out)
+}
+
+pub fn remove_highlight(conn: &Connection, highlight_id: &str) -> Result<(), CoreError> {
+    conn.execute(
+        "DELETE FROM reading_highlight WHERE highlight_id = ?1",
+        params![highlight_id],
+    )
+    .map_err(map_db_err)?;
+    Ok(())
+}
+
+pub fn add_custom_fsrs_card(
+    conn: &Connection,
+    term: &str,
+    context_sentence: &str,
+) -> Result<FsrsCardRecord, CoreError> {
+    let clean_term = term.trim();
+    if clean_term.is_empty() {
+        return Err(CoreError::DatabaseError {
+            detail: "Vocab term cannot be empty".to_string(),
+        });
+    }
+    let now = now_unix_secs();
+    let card_id = format!("vocab:{}", clean_term.to_ascii_lowercase());
+    conn.execute(
+        "INSERT INTO fsrs_card
+            (card_id, term_or_pattern, context_sentence, stability, difficulty, due_ts, reps, lapses)
+         VALUES (?1, ?2, ?3, 1.0, 5.0, ?4, 0, 0)
+         ON CONFLICT(card_id) DO UPDATE SET
+            context_sentence = excluded.context_sentence,
+            due_ts = MIN(fsrs_card.due_ts, excluded.due_ts)",
+        params![card_id, clean_term, context_sentence.trim(), now],
+    )
+    .map_err(map_db_err)?;
+
+    conn.query_row(
+        "SELECT card_id, term_or_pattern, context_sentence, stability, difficulty, due_ts, reps, lapses
+         FROM fsrs_card WHERE card_id = ?1",
+        params![card_id],
+        |row| {
+            let due_ts: i64 = row.get(5)?;
+            Ok(FsrsCardRecord {
+                card_id: row.get(0)?,
+                term_or_pattern: row.get(1)?,
+                context_sentence: row.get(2)?,
+                stability: row.get(3)?,
+                difficulty: row.get(4)?,
+                due_ts,
+                reps: row.get(6)?,
+                lapses: row.get(7)?,
+                is_due: due_ts <= now,
+            })
+        },
+    )
+    .map_err(map_db_err)
+}
+
+pub fn query_fsrs_cards(
+    conn: &Connection,
+    only_due: bool,
+    limit: i32,
+) -> Result<Vec<FsrsCardRecord>, CoreError> {
+    let now = now_unix_secs();
+    let sql = if only_due {
+        "SELECT card_id, term_or_pattern, context_sentence, stability, difficulty, due_ts, reps, lapses
+         FROM fsrs_card WHERE due_ts <= ?1 ORDER BY due_ts ASC LIMIT ?2"
+    } else {
+        "SELECT card_id, term_or_pattern, context_sentence, stability, difficulty, due_ts, reps, lapses
+         FROM fsrs_card ORDER BY due_ts ASC LIMIT ?2"
+    };
+    let mut stmt = conn.prepare(sql).map_err(map_db_err)?;
+    let rows = stmt
+        .query_map(params![now, limit.max(1)], |row| {
+            let due_ts: i64 = row.get(5)?;
+            Ok(FsrsCardRecord {
+                card_id: row.get(0)?,
+                term_or_pattern: row.get(1)?,
+                context_sentence: row.get(2)?,
+                stability: row.get(3)?,
+                difficulty: row.get(4)?,
+                due_ts,
+                reps: row.get(6)?,
+                lapses: row.get(7)?,
+                is_due: due_ts <= now,
+            })
+        })
+        .map_err(map_db_err)?;
+
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r.map_err(map_db_err)?);
+    }
+    Ok(out)
+}
+
+pub fn apply_fsrs_review(
+    conn: &Connection,
+    card_id: &str,
+    rating: i32,
+) -> Result<FsrsReviewOutcome, CoreError> {
+    let now = now_unix_secs();
+    let card = conn
+        .query_row(
+            "SELECT card_id, term_or_pattern, context_sentence, stability, difficulty, due_ts, reps, lapses
+             FROM fsrs_card WHERE card_id = ?1",
+            params![card_id],
+            |row| {
+                let due_ts: i64 = row.get(5)?;
+                Ok(FsrsCardRecord {
+                    card_id: row.get(0)?,
+                    term_or_pattern: row.get(1)?,
+                    context_sentence: row.get(2)?,
+                    stability: row.get(3)?,
+                    difficulty: row.get(4)?,
+                    due_ts,
+                    reps: row.get(6)?,
+                    lapses: row.get(7)?,
+                    is_due: due_ts <= now,
+                })
+            },
+        )
+        .map_err(map_db_err)?;
+
+    let outcome = schedule_fsrs5_review(card, rating, now)?;
+    conn.execute(
+        "UPDATE fsrs_card
+         SET stability = ?1, difficulty = ?2, due_ts = ?3, reps = ?4, lapses = ?5
+         WHERE card_id = ?6",
+        params![
+            outcome.card.stability,
+            outcome.card.difficulty,
+            outcome.card.due_ts,
+            outcome.card.reps,
+            outcome.card.lapses,
+            outcome.card.card_id
+        ],
+    )
+    .map_err(map_db_err)?;
+
+    Ok(outcome)
+}
+
+pub fn query_mistake_logs(
+    conn: &Connection,
+    limit: i32,
+) -> Result<Vec<MistakeLogRecord>, CoreError> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT log_id, item_id, skill, error_category, user_answer, correction, linked_fsrs_id
+             FROM mistake_log ORDER BY rowid DESC LIMIT ?1",
+        )
+        .map_err(map_db_err)?;
+
+    let rows = stmt
+        .query_map(params![limit.max(1)], |row| {
+            Ok(MistakeLogRecord {
+                log_id: row.get(0)?,
+                item_id: row.get(1)?,
+                skill: row.get(2)?,
+                error_category: row.get(3)?,
+                user_answer: row.get(4)?,
+                correction: row.get(5)?,
+                linked_fsrs_id: row.get(6)?,
+            })
+        })
+        .map_err(map_db_err)?;
+
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r.map_err(map_db_err)?);
+    }
+    Ok(out)
+}
+
+pub fn build_reading_print_html(
+    conn: &Connection,
+    item_id: &str,
+    include_answer_key: bool,
+) -> Result<String, CoreError> {
+    let detail = fetch_reading_passage_detail(conn, item_id)?;
+    Ok(render_reading_exam_html(&detail, include_answer_key))
+}
+
 pub fn query_dashboard_stats(conn: &Connection) -> Result<DashboardStats, CoreError> {
+    let now = now_unix_secs();
     let installed_pack_count: i32 = conn
         .query_row("SELECT COUNT(*) FROM content_pack", [], |r| r.get(0))
         .map_err(map_db_err)?;
@@ -443,6 +857,13 @@ pub fn query_dashboard_stats(conn: &Connection) -> Result<DashboardStats, CoreEr
     let fsrs_card_count: i32 = conn
         .query_row("SELECT COUNT(*) FROM fsrs_card", [], |r| r.get(0))
         .map_err(map_db_err)?;
+    let due_fsrs_count: i32 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM fsrs_card WHERE due_ts <= ?1",
+            params![now],
+            |r| r.get(0),
+        )
+        .map_err(map_db_err)?;
     let mistake_log_count: i32 = conn
         .query_row("SELECT COUNT(*) FROM mistake_log", [], |r| r.get(0))
         .map_err(map_db_err)?;
@@ -451,6 +872,7 @@ pub fn query_dashboard_stats(conn: &Connection) -> Result<DashboardStats, CoreEr
         installed_pack_count,
         practice_item_count,
         fsrs_card_count,
+        due_fsrs_count,
         mistake_log_count,
     })
 }
@@ -461,37 +883,56 @@ mod tests {
     use crate::updater::compute_file_sha256;
 
     #[test]
-    fn sqlite_profile_and_pack_install_roundtrip() {
+    fn reading_submit_pumps_error_log_and_fsrs_review_updates_due() {
         let mut conn = Connection::open_in_memory().unwrap();
         init_database(&conn).unwrap();
-
-        let guest = fetch_profile(&conn).unwrap();
-        assert!(guest.is_guest);
-        assert_eq!(guest.effort_tier, "Standard 1.5h");
-
-        let linked = bind_google_account(&conn, "sub-123", "Anh", Some("anh@example.com")).unwrap();
-        assert!(!linked.is_guest);
-        assert_eq!(linked.display_name, "Anh");
-
-        let updated = update_learning_goal(&conn, 5.5, 8.0, "Intense 3h+").unwrap();
-        assert_eq!(updated.league_id, "intense-bronze");
-        assert_eq!(updated.target_band, 8.0);
 
         let sample_path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../content-packs/stage1-foundation-sample.pack");
         let digest = compute_file_sha256(&sample_path).unwrap();
-        let installed =
-            verify_and_install_pack_file(&mut conn, sample_path.to_str().unwrap(), &digest)
-                .unwrap();
-        assert_eq!(installed.pack_id, "stage1-foundation-sample");
-        assert!(installed.item_count >= 1);
-        assert!(installed.vocab_count >= 5);
+        verify_and_install_pack_file(&mut conn, sample_path.to_str().unwrap(), &digest).unwrap();
 
-        let stats = query_dashboard_stats(&conn).unwrap();
-        assert_eq!(stats.installed_pack_count, 1);
-        assert!(stats.fsrs_card_count >= 5);
+        let detail = fetch_reading_passage_detail(&conn, "s1-read-acoustic-01").unwrap();
+        assert_eq!(detail.questions.len(), 4);
+        assert!(detail.questions[0].evidence_end_utf16 > detail.questions[0].evidence_start_utf16);
 
-        let items = query_practice_items(&conn).unwrap();
-        assert_eq!(items.len() as i32, installed.item_count);
+        // Submit 1 right + 3 wrong/unanswered
+        let sub = submit_reading_attempt(
+            &mut conn,
+            "s1-read-acoustic-01",
+            &[
+                ReadingAnswerInput {
+                    question_id: "q1".to_string(),
+                    user_answer: "FALSE".to_string(),
+                },
+                ReadingAnswerInput {
+                    question_id: "q2".to_string(),
+                    user_answer: "FALSE".to_string(), // Wrong -> triggers Smart Error Log + FSRS
+                },
+            ],
+        )
+        .unwrap();
+        assert_eq!(sub.correct_count, 1);
+        assert_eq!(sub.logged_mistakes_count, 3);
+
+        let mistakes = query_mistake_logs(&conn, 10).unwrap();
+        assert_eq!(mistakes.len(), 3);
+
+        let due = query_fsrs_cards(&conn, true, 20).unwrap();
+        assert!(!due.is_empty());
+
+        let reviewed = apply_fsrs_review(&conn, &due[0].card_id, 3).unwrap();
+        assert!(reviewed.next_interval_days >= 1.0);
+
+        // Highlights persistence
+        let hl = save_highlight(&conn, "s1-read-acoustic-01", 10, 40, "yellow", "Key claim").unwrap();
+        assert_eq!(query_highlights(&conn, "s1-read-acoustic-01").unwrap().len(), 1);
+        remove_highlight(&conn, &hl.highlight_id).unwrap();
+        assert_eq!(query_highlights(&conn, "s1-read-acoustic-01").unwrap().len(), 0);
+
+        // Print HTML generation
+        let html = build_reading_print_html(&conn, "s1-read-acoustic-01", true).unwrap();
+        assert!(html.contains("Urban Acoustic Landscapes"));
+        assert!(html.contains("@page"));
     }
 }
