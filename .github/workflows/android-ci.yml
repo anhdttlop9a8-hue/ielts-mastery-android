@@ -109,7 +109,7 @@ jobs:
 
       - name: Run ktlintCheck and Android JVM unit tests
         working-directory: android
-        run: gradle ktlintCheck :app:testDebugUnitTest --stacktrace
+        run: gradle ktlintCheck :app:testDebugUnitTest --continue --stacktrace
 
       - name: Assemble Release APK (arm64-v8a + R8)
         working-directory: android
