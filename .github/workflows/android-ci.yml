@@ -31,7 +31,13 @@ jobs:
         run: cargo test --manifest-path rust/ielts_core/Cargo.toml --locked || cargo test --manifest-path rust/ielts_core/Cargo.toml
 
       - name: Install cargo-ndk
-        uses: taiki-e/install-action@cargo-ndk
+        run: |
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            curl -L --proto '=https' --tlsv1.2 -sSf \
+              https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash
+            cargo binstall -y cargo-ndk || cargo install cargo-ndk --locked
+          fi
+          cargo ndk --version
 
       - name: Locate Android NDK
         id: ndk
