@@ -3,22 +3,29 @@ package com.ieltsmastery.app.ui.theme
 import androidx.compose.ui.graphics.Color
 
 object AcademicPalette {
-    // Academic Paper Canvas (Layer 2)
-    val PaperLight = Color(0xFFFAF9F6)
-    val PaperDark = Color(0xFF121417)
-    val PaperElevatedLight = Color(0xFFF2F0EA)
-    val PaperElevatedDark = Color(0xFF1B1F24)
+    // Academic Paper Canvas (Layer 2 — warm editorial paper, never stark harsh white)
+    val PaperLight = Color(0xFFF7F6F2)
+    val PaperDark = Color(0xFF0F1215)
+    val SurfaceLight = Color(0xFFFFFFFF)
+    val SurfaceDark = Color(0xFF181C21)
+    val SurfaceSubtleLight = Color(0xFFF0EEE8)
+    val SurfaceSubtleDark = Color(0xFF21262D)
 
-    // Ink colors (>= 4.5:1 guaranteed)
-    val InkLight = Color(0xFF1A1A1A)
-    val InkMutedLight = Color(0xFF4B5563)
-    val InkDark = Color(0xFFECEEF0)
-    val InkMutedDark = Color(0xFF9CA3AF)
+    // Editorial Ink (>= 4.5:1 guaranteed)
+    val InkLight = Color(0xFF14181F)
+    val InkMutedLight = Color(0xFF5A6270)
+    val InkDark = Color(0xFFF1F3F5)
+    val InkMutedDark = Color(0xFF9AA3AE)
 
-    // Locked Academic Monochrome Accents
-    val DeepEmerald = Color(0xFF1F5E4B)
-    val DeepEmeraldLight = Color(0xFF2D7A62)
+    // Academic Monochrome Accent + Warm Milestone Highlight
+    val DeepEmerald = Color(0xFF1B5E4B)
+    val DeepEmeraldDark = Color(0xFF34A885)
+    val EmeraldTintLight = Color(0xFFEBF4F1)
+    val EmeraldTintDark = Color(0xFF162D26)
     val OxfordNavy = Color(0xFF1D3557)
+    val WarmAmber = Color(0xFFD97706)
+    val AmberTintLight = Color(0xFFFEF3C7)
+    val AmberTintDark = Color(0xFF2C2212)
 
     // Semantic Tokens
     val Correct = Color(0xFF15803D)
@@ -27,13 +34,25 @@ object AcademicPalette {
     val HighlightSky = Color(0xFFBAE6FD)
     val HighlightRose = Color(0xFFFBCFE8)
 
-    // Calibrated Glass Tint & Hairline Specular Rim
-    val GlassTintLight = Color(0xB8FAF9F6)
-    val GlassTintDark = Color(0xC2171B20)
-    val CrispFrostLight = Color(0xF0F6F4EE)
-    val CrispFrostDark = Color(0xF0191E24)
-    val GlassHairlineLight = Color(0x88FFFFFF)
-    val GlassHairlineDark = Color(0x45FFFFFF)
-    val GlassDividerLight = Color(0x1F1A1A1A)
-    val GlassDividerDark = Color(0x28ECEEF0)
+    // Soft Hairline Borders (never boxy dark wireframes)
+    val BorderLight = Color(0xFFE7E4DC)
+    val BorderDark = Color(0xFF272D35)
+
+    // Calibrated Liquid Glass Optics (crisp luminous frost, zero sharp text bleed)
+    val GlassTintLight = Color(0xD8FFFFFF)
+    val GlassTintDark = Color(0xD6181D23)
+    val CrispFrostLight = Color(0xF5FFFFFF)
+    val CrispFrostDark = Color(0xF2191E24)
+    val GlassHairlineLight = Color(0xCCFFFFFF)
+    val GlassHairlineDark = Color(0x4DFFFFFF)
+    val GlassDividerLight = Color(0xFFE7E4DC)
+    val GlassDividerDark = Color(0xFF272D35)
+
+    fun subtleSurface(darkTheme: Boolean): Color = if (darkTheme) SurfaceSubtleDark else SurfaceSubtleLight
+
+    fun border(darkTheme: Boolean): Color = if (darkTheme) BorderDark else BorderLight
+
+    fun emeraldTint(darkTheme: Boolean): Color = if (darkTheme) EmeraldTintDark else EmeraldTintLight
+
+    fun amberTint(darkTheme: Boolean): Color = if (darkTheme) AmberTintDark else AmberTintLight
 }

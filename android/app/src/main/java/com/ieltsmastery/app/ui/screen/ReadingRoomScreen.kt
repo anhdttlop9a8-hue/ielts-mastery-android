@@ -151,7 +151,7 @@ fun ReadingRoomScreen(
                 val e = end.coerceIn(s, len)
                 if (e > s) {
                     val evidenceBg = if (darkTheme) {
-                        AcademicPalette.DeepEmeraldLight.copy(alpha = 0.55f)
+                        AcademicPalette.DeepEmeraldDark.copy(alpha = 0.55f)
                     } else {
                         AcademicPalette.DeepEmerald.copy(alpha = 0.24f)
                     }

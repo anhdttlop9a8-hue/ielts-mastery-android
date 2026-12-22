@@ -1,6 +1,7 @@
 package com.ieltsmastery.app.ui.screen
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,14 +13,26 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +51,7 @@ private data class RoadmapStageSpec(
     val title: String,
     val bandRange: String,
     val focus: String,
+    val modules: List<String>,
     val etaLight: String,
     val etaStandard: String,
     val etaIntense: String,
@@ -45,49 +59,75 @@ private data class RoadmapStageSpec(
 
 private val ROADMAP_STAGES = listOf(
     RoadmapStageSpec(
-        1,
-        "Foundation",
-        "0.0 → 4.0",
-        "IPA, 2.800 từ NGSL, ngữ pháp nền tảng A1–A2, nghe chép câu ngắn",
-        "6 tháng",
-        "2.5 tháng",
-        "1.5 tháng",
+        stage = 1,
+        title = "Nền tảng (Foundation)",
+        bandRange = "0.0 → 4.0",
+        focus = "Dành cho người mất gốc: làm chủ phát âm IPA, từ vựng căn bản và ghép câu chuẩn.",
+        modules = listOf(
+            "Bảng 44 âm IPA tiếng Việt + nghe phân biệt âm",
+            "Từ vựng cốt lõi NGSL song ngữ theo chủ đề đời sống",
+            "6 chuyên đề Ngữ pháp căn bản A1–A2 + bài tập thực hành",
+            "Đọc & Nghe vỡ lòng kèm dịch song ngữ từng câu",
+        ),
+        etaLight = "6 tháng",
+        etaStandard = "2.5 tháng",
+        etaIntense = "1.5 tháng",
     ),
     RoadmapStageSpec(
-        2,
-        "Pre-IELTS",
-        "4.0 → 5.5",
-        "Cấu trúc 4 kỹ năng, đọc đoạn ngắn, viết đoạn chuẩn, Speaking Part 1",
-        "6 tháng",
-        "3 tháng",
-        "1.5 tháng",
+        stage = 2,
+        title = "Làm quen IELTS (Pre-IELTS)",
+        bandRange = "4.0 → 5.5",
+        focus = "Hiểu cấu trúc 4 kỹ năng, viết đoạn văn đúng ngữ pháp và trả lời Speaking Part 1.",
+        modules = listOf(
+            "Cấu trúc đề thi IELTS 4 kỹ năng cho người mới",
+            "Đọc hiểu đoạn ngắn & kỹ năng tìm từ khóa",
+            "Viết đoạn văn mạch lạc & luyện Speaking Part 1",
+        ),
+        etaLight = "6 tháng",
+        etaStandard = "3 tháng",
+        etaIntense = "1.5 tháng",
     ),
     RoadmapStageSpec(
-        3,
-        "Intermediate",
-        "5.5 → 6.5",
-        "Chiến thuật Reading/Listening, dàn ý Task 1 & 2, Speaking Part 2",
-        "8 tháng",
-        "3.5 tháng",
-        "2 tháng",
+        stage = 3,
+        title = "Chiến thuật (Intermediate)",
+        bandRange = "5.5 → 6.5",
+        focus = "Nắm chắc chiến thuật từng dạng bài Reading/Listening, dàn ý Task 1–2 và Part 2.",
+        modules = listOf(
+            "Chiến thuật TFNG, Short Answer & bẫy Distractor",
+            "Dàn ý chuẩn Writing Task 1 (biểu đồ) & Task 2",
+            "Speaking Part 2 Cue Card trôi chảy trọn 2 phút",
+        ),
+        etaLight = "8 tháng",
+        etaStandard = "3.5 tháng",
+        etaIntense = "2 tháng",
     ),
     RoadmapStageSpec(
-        4,
-        "Advanced",
-        "6.5 → 7.5",
-        "Paraphrasing sâu, AWL/ACL Collocations, phản biện Task 2 & Part 3",
-        "9 tháng",
-        "4 tháng",
-        "2.5 tháng",
+        stage = 4,
+        title = "Bứt phá (Advanced)",
+        bandRange = "6.5 → 7.5",
+        focus = "Paraphrasing học thuật, cụm từ AWL/ACL và lập luận phản biện chiều sâu.",
+        modules = listOf(
+            "Academic Reading chuyên sâu & phân tích bằng chứng",
+            "Từ vựng học thuật AWL/ACL nâng cấp câu Band 7.5",
+            "Phản biện đa chiều Writing Task 2 & Speaking Part 3",
+        ),
+        etaLight = "9 tháng",
+        etaStandard = "4 tháng",
+        etaIntense = "2.5 tháng",
     ),
     RoadmapStageSpec(
-        5,
-        "Mastery",
-        "7.5 → 8.0+",
-        "Triệt tiêu lỗi tinh vi, luyện full-test áp lực thời gian",
-        "Duy trì",
-        "Tối ưu",
-        "Đỉnh cao",
+        stage = 5,
+        title = "Đỉnh cao (Mastery)",
+        bandRange = "7.5 → 8.0+",
+        focus = "Triệt tiêu lỗi tinh vi, luyện đề chuẩn áp lực thời gian và tối ưu điểm mạnh/yếu.",
+        modules = listOf(
+            "Tinh chỉnh văn phong học thuật & sắc thái từ vựng",
+            "Luyện đề tổng hợp 4 kỹ năng bấm giờ thực chiến",
+            "Xử lý triệt để các lỗi lặp lại qua Sổ lỗi FSRS",
+        ),
+        etaLight = "Duy trì",
+        etaStandard = "Tối ưu",
+        etaIntense = "Tăng tốc",
     ),
 )
 
@@ -108,25 +148,50 @@ fun RoadmapTab(
     darkTheme: Boolean,
     onUpdateGoal: (Double, Double, String) -> Unit,
     onStartPlacementTest: () -> Unit,
+    onOpenPractice: () -> Unit,
     onRefreshCatalog: () -> Unit,
     onInstallPack: (PackCatalogEntry) -> Unit,
 ) {
     val view = LocalView.current
-    val dividerColor = if (darkTheme) AcademicPalette.GlassDividerDark else AcademicPalette.GlassDividerLight
-    val currentBand = profile?.currentBand ?: 4.0
-    val targetBand = profile?.targetBand ?: 8.0
-    val effortTier = profile?.effortTier ?: "Standard 1.5h"
+    val borderColor = AcademicPalette.border(darkTheme)
+    val currentBand = profile?.currentBand ?: 2.0
+    val targetBand = profile?.targetBand ?: 6.5
+    val effortTier = profile?.effortTier ?: "Light 30p"
     val installedIds = installedPacks.map { it.packId }.toSet()
 
+    val activeStage = when {
+        currentBand < 4.0 -> 1
+        currentBand < 5.5 -> 2
+        currentBand < 6.5 -> 3
+        currentBand < 7.5 -> 4
+        else -> 5
+    }
+    var expandedStage by remember(activeStage) { mutableIntStateOf(activeStage) }
+
     Column(modifier = Modifier.fillMaxWidth()) {
-        // Goal & Effort Tier Selector (persisted in Rust SQLite)
+        // 1. Editorial Page Header
+        Text(
+            text = "Lộ trình học IELTS",
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Đi tuần tự từ nền tảng 0.0 đến mục tiêu Band ${String.format(Locale.US, "%.1f", targetBand)}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // 2. Clean Goal & Daily Pace Selector Card
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, dividerColor, RoundedCornerShape(18.dp))
-                .padding(16.dp),
+                .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+                .padding(18.dp),
         ) {
             Column {
                 Row(
@@ -136,9 +201,9 @@ fun RoadmapTab(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "MỤC TIÊU LỘ TRÌNH",
+                            text = "Mục tiêu cá nhân",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         val goalText = String.format(Locale.US, "Band %.1f → %.1f", currentBand, targetBand)
                         Text(
@@ -147,25 +212,19 @@ fun RoadmapTab(
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SmallActionPill(label = "−0.5", borderColor = dividerColor) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BandStepChip(label = "−0.5", borderColor = borderColor, darkTheme = darkTheme) {
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             onUpdateGoal(currentBand, (targetBand - 0.5).coerceAtLeast(4.5), effortTier)
                         }
-                        SmallActionPill(label = "+0.5", borderColor = dividerColor) {
+                        BandStepChip(label = "+0.5", borderColor = borderColor, darkTheme = darkTheme) {
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             onUpdateGoal(currentBand, (targetBand + 0.5).coerceAtMost(9.0), effortTier)
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "Mức độ cố gắng (chia League chống áp lực):",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -175,24 +234,19 @@ fun RoadmapTab(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(
                                     if (active) {
                                         MaterialTheme.colorScheme.primary
                                     } else {
-                                        MaterialTheme.colorScheme.background
+                                        AcademicPalette.subtleSurface(darkTheme)
                                     },
-                                )
-                                .border(
-                                    width = 1.dp,
-                                    color = if (active) MaterialTheme.colorScheme.primary else dividerColor,
-                                    shape = RoundedCornerShape(10.dp),
                                 )
                                 .clickable {
                                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                     onUpdateGoal(currentBand, targetBand, tierKey)
                                 }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                .padding(vertical = 10.dp, horizontal = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -213,20 +267,192 @@ fun RoadmapTab(
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         onStartPlacementTest()
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "Kiểm tra trình độ đầu vào (Placement Test 0.0 → 8.0)",
+                        text = "Làm bài kiểm tra trình độ đầu vào (8 câu)",
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(22.dp))
 
-        // Modular Offline Content Pack Manager
+        // 3. Interactive 5-Stage Learning Path
+        Text(
+            text = "5 Chặng học thuật",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Chạm vào từng chặng để xem nội dung học chi tiết",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+
+        ROADMAP_STAGES.forEach { spec ->
+            val eta = when (effortTier) {
+                "Light 30p" -> spec.etaLight
+                "Intense 3h+" -> spec.etaIntense
+                else -> spec.etaStandard
+            }
+            val isCompleted = spec.stage < activeStage
+            val isActive = spec.stage == activeStage
+            val isExpanded = expandedStage == spec.stage
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(
+                        width = if (isActive) 1.5.dp else 1.dp,
+                        color = if (isActive) MaterialTheme.colorScheme.primary else borderColor,
+                        shape = RoundedCornerShape(20.dp),
+                    )
+                    .clickable {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        expandedStage = if (isExpanded) -1 else spec.stage
+                    }
+                    .padding(16.dp),
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    when {
+                                        isCompleted -> AcademicPalette.Correct
+                                        isActive -> MaterialTheme.colorScheme.primary
+                                        else -> AcademicPalette.subtleSurface(darkTheme)
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (isCompleted) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            } else {
+                                Text(
+                                    text = "${spec.stage}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (isActive) {
+                                        Color.White
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                        }
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = spec.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            val statusText = when {
+                                isActive -> "Đang học · ${spec.bandRange} · Dự kiến $eta"
+                                isCompleted -> "Đã vượt qua · ${spec.bandRange}"
+                                else -> "${spec.bandRange} · Dự kiến $eta"
+                            }
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isActive) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+
+                        Icon(
+                            imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+
+                    AnimatedVisibility(visible = isExpanded) {
+                        Column(modifier = Modifier.padding(top = 12.dp)) {
+                            Text(
+                                text = spec.focus,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            spec.modules.forEach { mod ->
+                                Row(
+                                    modifier = Modifier.padding(bottom = 6.dp),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .size(16.dp),
+                                    )
+                                    Text(
+                                        text = mod,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(
+                                onClick = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    onOpenPractice()
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = Color.White,
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = "Mở bài luyện phù hợp Chặng ${spec.stage}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 4. Clean Offline Learning Packs (Zero SHA-256 / Rust QA jargon!)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -234,23 +460,23 @@ fun RoadmapTab(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "GÓI NỘI DUNG OFFLINE (CONTENT PACKS)",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    text = "Gói học liệu Offline",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
-                    text = "Tải theo chặng · Xác thực SHA-256 & QA trong Rust",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = "Tải về máy để học mọi lúc không cần mạng",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             OutlinedButton(
                 onClick = onRefreshCatalog,
                 enabled = !isLoadingCatalog,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(12.dp),
             ) {
                 Text(
-                    text = if (isLoadingCatalog) "Đang tải..." else "Làm mới",
+                    text = if (isLoadingCatalog) "Đang tải..." else "Cập nhật",
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -268,134 +494,21 @@ fun RoadmapTab(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        if (catalog.isEmpty() && !isLoadingCatalog) {
+        catalog.forEach { entry ->
+            val isInstalled = entry.packId in installedIds
+            val isDownloading = downloadingPackId == entry.packId
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, dividerColor, RoundedCornerShape(14.dp))
-                    .padding(14.dp),
-            ) {
-                Text(
-                    text = "Bấm \"Làm mới\" để tải danh mục Content Pack từ GitHub Releases.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        } else {
-            catalog.forEach { entry ->
-                val isInstalled = entry.packId in installedIds
-                val isDownloading = downloadingPackId == entry.packId
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 10.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(
-                            width = 1.dp,
-                            color = if (isInstalled) AcademicPalette.Correct else dividerColor,
-                            shape = RoundedCornerShape(16.dp),
-                        )
-                        .padding(14.dp),
-                ) {
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = entry.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = "v${entry.version} · ${(entry.sizeBytes + 1023) / 1024} KB",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = entry.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "SHA-256: ${entry.sha256.take(14)}…",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Button(
-                            onClick = { onInstallPack(entry) },
-                            enabled = !isDownloading,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isInstalled) {
-                                    AcademicPalette.Correct
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
-                                contentColor = Color.White,
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            val label = when {
-                                isDownloading -> "Đang tải & kiểm định SHA-256 + QA..."
-                                isInstalled -> "Đã cài Offline (Xác thực lại)"
-                                else -> "Tải gói Offline (SHA-256 + Rust QA)"
-                            }
-                            Text(text = label, style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        HorizontalDivider(color = dividerColor)
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // 5-Stage Roadmap (0.0 -> 8.0+)
-        Text(
-            text = "LỘ TRÌNH 5 CHẶNG (0.0 → 8.0 OVERALL)",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-
-        val activeStage = when {
-            currentBand < 4.0 -> 1
-            currentBand < 5.5 -> 2
-            currentBand < 6.5 -> 3
-            currentBand < 7.5 -> 4
-            else -> 5
-        }
-
-        ROADMAP_STAGES.forEach { spec ->
-            val eta = when (effortTier) {
-                "Light 30p" -> spec.etaLight
-                "Intense 3h+" -> spec.etaIntense
-                else -> spec.etaStandard
-            }
-            val isActive = spec.stage == activeStage
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 10.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .padding(bottom = 12.dp)
+                    .clip(RoundedCornerShape(20.dp))
                     .background(MaterialTheme.colorScheme.surface)
                     .border(
-                        width = if (isActive) 1.5.dp else 1.dp,
-                        color = if (isActive) MaterialTheme.colorScheme.primary else dividerColor,
-                        shape = RoundedCornerShape(14.dp),
+                        width = 1.dp,
+                        color = if (isInstalled) AcademicPalette.Correct.copy(alpha = 0.5f) else borderColor,
+                        shape = RoundedCornerShape(20.dp),
                     )
-                    .padding(14.dp),
+                    .padding(16.dp),
             ) {
                 Column {
                     Row(
@@ -404,22 +517,50 @@ fun RoadmapTab(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Chặng ${spec.stage} · ${spec.title}",
+                            text = entry.title,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.weight(1f),
                         )
                         Text(
-                            text = "${spec.bandRange} · $eta",
+                            text = "${(entry.sizeBytes + 1023) / 1024} KB",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = spec.focus,
+                        text = entry.description,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = { onInstallPack(entry) },
+                        enabled = !isDownloading,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isInstalled) {
+                                AcademicPalette.Correct
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                            contentColor = Color.White,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            imageVector = if (isInstalled) Icons.Rounded.CheckCircle else Icons.Rounded.CloudDownload,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        val label = when {
+                            isDownloading -> "  Đang tải gói học liệu..."
+                            isInstalled -> "  Đã lưu sẵn trên máy"
+                            else -> "  Tải về học Offline"
+                        }
+                        Text(text = label, style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
         }
@@ -427,21 +568,23 @@ fun RoadmapTab(
 }
 
 @Composable
-private fun SmallActionPill(
+private fun BandStepChip(
     label: String,
     borderColor: Color,
+    darkTheme: Boolean,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
+            .background(AcademicPalette.subtleSurface(darkTheme))
+            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             softWrap = false,

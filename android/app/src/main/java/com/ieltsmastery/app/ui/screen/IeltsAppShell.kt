@@ -9,12 +9,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,11 +22,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -41,16 +34,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -62,6 +52,7 @@ import com.ieltsmastery.app.auth.GoogleAuthOutcome
 import com.ieltsmastery.app.data.ApkDownloadWorker
 import com.ieltsmastery.app.data.ApkInstallLaunchResult
 import com.ieltsmastery.app.data.ApkInstaller
+import com.ieltsmastery.app.data.AppPreferences
 import com.ieltsmastery.app.data.CoreRepository
 import com.ieltsmastery.app.data.InstallResultReceiver
 import com.ieltsmastery.app.print.AndroidExamPrinter
@@ -72,7 +63,6 @@ import com.ieltsmastery.app.ui.components.GlassUpdateDialog
 import com.ieltsmastery.app.ui.glass.GlassTier
 import com.ieltsmastery.app.ui.glass.GlassTierResolver
 import com.ieltsmastery.app.ui.glass.liquidGlassBackdrop
-import com.ieltsmastery.app.ui.theme.AcademicPalette
 import kotlinx.coroutines.launch
 import uniffi.ielts_core.DashboardStats
 import uniffi.ielts_core.FsrsCardRecord
@@ -101,6 +91,7 @@ fun IeltsAppShell(
     val view = LocalView.current
     val scope = rememberCoroutineScope()
 
+    val prefs = remember { AppPreferences(context) }
     val repository = remember { CoreRepository(context) }
     val vault = remember { KeystoreVault(context) }
     val authManager = remember { GoogleAuthManager(context, vault) }
@@ -111,7 +102,11 @@ fun IeltsAppShell(
     var tierOverride by remember { mutableStateOf<GlassTier?>(null) }
     val activeTier = tierOverride ?: detectedTier
 
-    var selectedTab by remember { mutableStateOf(AppTab.ROADMAP) }
+    var showOnboarding by remember { mutableStateOf(!prefs.isOnboardingDone()) }
+    var showSettings by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableStateOf(AppTab.TODAY) }
+    var selectedPracticeSection by remember { mutableStateOf(PracticeSection.READING) }
+
     var showPlacementTest by remember { mutableStateOf(false) }
     var activeReadingDetail by remember { mutableStateOf<ReadingPassageDetail?>(null) }
     var activeReadingHighlights by remember { mutableStateOf<List<ReadingHighlightRecord>>(emptyList()) }
@@ -179,10 +174,10 @@ fun IeltsAppShell(
             runCatching { repository.fetchPackCatalog() }
                 .onSuccess { entries ->
                     catalog = entries
-                    packStatusMessage = "Đã đồng bộ ${entries.size} gói từ GitHub Releases."
+                    packStatusMessage = "Đã tìm thấy ${entries.size} gói học liệu mới nhất."
                 }
-                .onFailure { err ->
-                    packStatusMessage = "Chưa tải được danh mục: ${err.message}"
+                .onFailure {
+                    packStatusMessage = "Chưa kết nối được máy chủ học liệu. Bạn vẫn có thể học các bài đã lưu."
                 }
             isLoadingCatalog = false
         }
@@ -217,22 +212,102 @@ fun IeltsAppShell(
                 WorkInfo.State.SUCCEEDED -> {
                     downloadProgress = null
                     val path = info.outputData.getString(ApkDownloadWorker.KEY_APK_PATH)
-                    val digest = info.outputData.getString(ApkDownloadWorker.KEY_VERIFIED_SHA256)
                     verifiedApkPath = path
-                    dialogStatusMessage = "SHA-256 khớp 100% (${digest?.take(14)}…) — sẵn sàng cài đè!"
+                    dialogStatusMessage = "Đã tải và xác thực bản cập nhật an toàn — sẵn sàng cài đặt."
                 }
                 WorkInfo.State.FAILED, WorkInfo.State.CANCELLED -> {
                     downloadProgress = null
                     verifiedApkPath = null
                     dialogStatusMessage = info.outputData.getString(ApkDownloadWorker.KEY_ERROR)
-                        ?: "Tải hoặc xác thực SHA-256 thất bại."
+                        ?: "Tải bản cập nhật không thành công."
                 }
                 WorkInfo.State.BLOCKED -> Unit
             }
         }
     }
 
-    // Full-screen Focus Mode Reading Room (automatically hides Floating Bottom Bar)
+    // 1. Friendly First-Launch Onboarding for Beginners (0.0 -> 8.0)
+    if (showOnboarding) {
+        OnboardingScreen(
+            darkTheme = darkTheme,
+            onComplete = { curBand, tgtBand, effort, openPlacement ->
+                scope.launch {
+                    runCatching { repository.updateGoal(curBand, tgtBand, effort) }
+                    prefs.setOnboardingDone(true)
+                    reloadLocalState()
+                    showOnboarding = false
+                    selectedTab = AppTab.TODAY
+                    if (openPlacement) {
+                        showPlacementTest = true
+                    }
+                }
+            },
+        )
+        return
+    }
+
+    // 2. Dedicated Clean Settings Page
+    if (showSettings) {
+        SettingsScreen(
+            darkTheme = darkTheme,
+            activeTier = activeTier,
+            byokMaskedKey = byokMaskedKey,
+            byokProvider = byokProvider,
+            isCheckingUpdate = isCheckingUpdate,
+            updateStatusMessage = updateStatusMessage,
+            onToggleTheme = onToggleTheme,
+            onCycleGlassTier = {
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                tierOverride = when (tierOverride) {
+                    null -> GlassTier.TIER_1_FULL_AGSL
+                    GlassTier.TIER_1_FULL_AGSL -> GlassTier.TIER_2_LIGHT_GLASS
+                    GlassTier.TIER_2_LIGHT_GLASS -> GlassTier.TIER_3_CRISP_FROST
+                    GlassTier.TIER_3_CRISP_FROST -> null
+                }
+            },
+            onSaveByokKey = { provider, key ->
+                vault.saveSecret(KeystoreVault.KEY_BYOK_PROVIDER, provider)
+                vault.saveSecret(KeystoreVault.KEY_BYOK_API, key)
+                byokProvider = provider
+                byokMaskedKey = vault.maskedPreview(KeystoreVault.KEY_BYOK_API)
+            },
+            onClearByokKey = {
+                vault.clearSecret(KeystoreVault.KEY_BYOK_API)
+                byokMaskedKey = null
+            },
+            onCheckForUpdate = {
+                scope.launch {
+                    isCheckingUpdate = true
+                    updateStatusMessage = null
+                    runCatching { repository.checkForAppUpdate() }
+                        .onSuccess { res ->
+                            updateResult = res
+                            verifiedApkPath = null
+                            downloadProgress = null
+                            dialogStatusMessage = null
+                            showUpdateDialog = true
+                            updateStatusMessage = if (res.updateAvailable) {
+                                "Đã có bản mới ${res.latestVersionName}"
+                            } else {
+                                "Bạn đang dùng phiên bản mới nhất."
+                            }
+                        }
+                        .onFailure {
+                            updateStatusMessage = "Chưa kiểm tra được bản cập nhật lúc này."
+                        }
+                    isCheckingUpdate = false
+                }
+            },
+            onRestartOnboarding = {
+                showSettings = false
+                showOnboarding = true
+            },
+            onExit = { showSettings = false },
+        )
+        return
+    }
+
+    // 3. Full-Screen Focus Mode Rooms
     val openReading = activeReadingDetail
     if (openReading != null) {
         ReadingRoomScreen(
@@ -255,9 +330,9 @@ fun IeltsAppShell(
                     runCatching { repository.addVocabToFsrs(term, sentence) }
                         .onSuccess {
                             reloadLocalState()
-                            cb("Đã lưu \"$term\" vào hàng đợi ôn tập FSRS-5!")
+                            cb("Đã lưu \"$term\" vào sổ ôn tập!")
                         }
-                        .onFailure { err -> cb("Lỗi lưu FSRS: ${err.message}") }
+                        .onFailure { cb("Chưa lưu được từ này.") }
                 }
             },
             onSubmitAnswers = { answers, cb ->
@@ -355,13 +430,13 @@ fun IeltsAppShell(
         return
     }
 
+    // 4. Main 4-Tab Shell (Clean editorial layout — zero global debug header!)
     var navBarBounds by remember { mutableStateOf(Rect.Zero) }
     val scrollState = rememberScrollState()
-    val dividerColor = if (darkTheme) AcademicPalette.GlassDividerDark else AcademicPalette.GlassDividerLight
 
     val dynamicLightPos = Offset(
         x = if (navBarBounds.width > 0f) {
-            navBarBounds.left + navBarBounds.width * (0.2f + 0.2f * selectedTab.ordinal)
+            navBarBounds.left + navBarBounds.width * (0.15f + 0.23f * selectedTab.ordinal)
         } else {
             300f
         },
@@ -379,66 +454,35 @@ fun IeltsAppShell(
                 .liquidGlassBackdrop(
                     tier = activeTier,
                     glassRect = navBarBounds,
-                    cornerRadius = 28.dp,
+                    cornerRadius = 30.dp,
                     lightPosition = dynamicLightPos,
                     darkTheme = darkTheme,
                 )
                 .verticalScroll(scrollState)
                 .statusBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "IELTS MASTERY",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                    Text(
-                        text = "${selectedTab.label} · Offline-First",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HeaderPill(
-                        label = activeTier.shortLabel,
-                        borderColor = dividerColor,
-                        onClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            tierOverride = when (tierOverride) {
-                                null -> GlassTier.TIER_1_FULL_AGSL
-                                GlassTier.TIER_1_FULL_AGSL -> GlassTier.TIER_2_LIGHT_GLASS
-                                GlassTier.TIER_2_LIGHT_GLASS -> GlassTier.TIER_3_CRISP_FROST
-                                GlassTier.TIER_3_CRISP_FROST -> null
-                            }
-                        },
-                    )
-                    HeaderPill(
-                        label = if (darkTheme) "Light" else "Dark",
-                        borderColor = dividerColor,
-                        onClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            onToggleTheme()
-                        },
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(color = dividerColor)
-            Spacer(modifier = Modifier.height(16.dp))
-
             when (selectedTab) {
+                AppTab.TODAY -> TodayTab(
+                    profile = profile,
+                    stats = stats,
+                    darkTheme = darkTheme,
+                    onContinueRoadmap = {
+                        selectedTab = AppTab.ROADMAP
+                        scope.launch { scrollState.animateScrollTo(0) }
+                    },
+                    onOpenFsrsReview = {
+                        selectedPracticeSection = PracticeSection.VOCAB_FSRS
+                        selectedTab = AppTab.PRACTICE
+                        scope.launch { scrollState.animateScrollTo(0) }
+                    },
+                    onOpenPractice = {
+                        selectedTab = AppTab.PRACTICE
+                        scope.launch { scrollState.animateScrollTo(0) }
+                    },
+                    onStartPlacementTest = { showPlacementTest = true },
+                )
+
                 AppTab.ROADMAP -> RoadmapTab(
                     profile = profile,
                     catalog = catalog,
@@ -458,6 +502,10 @@ fun IeltsAppShell(
                         }
                     },
                     onStartPlacementTest = { showPlacementTest = true },
+                    onOpenPractice = {
+                        selectedTab = AppTab.PRACTICE
+                        scope.launch { scrollState.animateScrollTo(0) }
+                    },
                     onRefreshCatalog = { refreshCatalog() },
                     onInstallPack = { entry ->
                         scope.launch {
@@ -466,22 +514,27 @@ fun IeltsAppShell(
                             runCatching { repository.downloadAndInstallPack(entry) }
                                 .onSuccess { installed ->
                                     reloadLocalState()
-                                    packStatusMessage = "Cài thành công ${installed.title}: " +
-                                        "${installed.itemCount} bài đọc QA + " +
-                                        "${installed.vocabCount} thẻ FSRS (SHA-256 OK)."
+                                    packStatusMessage = "Đã lưu ${installed.title} (${installed.itemCount} bài học)."
                                 }
-                                .onFailure { err ->
-                                    packStatusMessage = "Lỗi cài gói: ${err.message}"
+                                .onFailure {
+                                    packStatusMessage = "Tải gói chưa thành công, bạn vui lòng thử lại."
                                 }
                             downloadingPackId = null
                         }
                     },
                 )
+
                 AppTab.PRACTICE -> PracticeTab(
+                    selectedSection = selectedPracticeSection,
+                    onSelectSection = { selectedPracticeSection = it },
                     practiceItems = practiceItems,
                     listeningSessions = listeningSessions,
                     writingPrompts = writingPrompts,
                     speakingTopics = speakingTopics,
+                    stats = stats,
+                    dueCards = dueFsrsCards,
+                    mistakes = mistakes,
+                    installedPacks = installedPacks,
                     darkTheme = darkTheme,
                     onOpenReadingItem = { itemId ->
                         scope.launch {
@@ -499,19 +552,6 @@ fun IeltsAppShell(
                     onOpenListeningSession = { session -> activeListeningSession = session },
                     onOpenWritingPrompt = { prompt -> activeWritingPrompt = prompt },
                     onOpenSpeakingTopic = { topic -> activeSpeakingTopic = topic },
-                    onJumpToRoadmap = { selectedTab = AppTab.ROADMAP },
-                    onComputeBand = { l, r, w, s, callback ->
-                        scope.launch {
-                            callback(runCatching { repository.computeBand(l, r, w, s) })
-                        }
-                    },
-                )
-                AppTab.ERROR_FSRS -> ErrorFsrsTab(
-                    stats = stats,
-                    dueCards = dueFsrsCards,
-                    mistakes = mistakes,
-                    installedPacks = installedPacks,
-                    darkTheme = darkTheme,
                     onReviewCard = { cardId, rating, cb ->
                         scope.launch {
                             runCatching { repository.reviewFsrsCard(cardId, rating) }
@@ -521,23 +561,27 @@ fun IeltsAppShell(
                                 }
                         }
                     },
-                    onJumpToRoadmap = { selectedTab = AppTab.ROADMAP },
+                    onJumpToRoadmap = {
+                        selectedTab = AppTab.ROADMAP
+                        scope.launch { scrollState.animateScrollTo(0) }
+                    },
+                    onComputeBand = { l, r, w, s, callback ->
+                        scope.launch {
+                            callback(runCatching { repository.computeBand(l, r, w, s) })
+                        }
+                    },
                 )
+
                 AppTab.PROFILE -> ProfileTab(
                     profile = profile,
+                    stats = stats,
                     leaderboard = leaderboardRows,
                     isOAuthConfigured = authManager.isOAuthConfigured(),
                     authStatusMessage = authStatusMessage,
-                    byokMaskedKey = byokMaskedKey,
-                    byokProvider = byokProvider,
-                    activeTier = activeTier,
-                    detectedTier = detectedTier,
                     darkTheme = darkTheme,
-                    isCheckingUpdate = isCheckingUpdate,
-                    updateStatusMessage = updateStatusMessage,
                     onGoogleSignIn = {
                         scope.launch {
-                            authStatusMessage = "Đang mở Credential Manager..."
+                            authStatusMessage = "Đang kết nối Google..."
                             when (val outcome = authManager.signInWithGoogle(context)) {
                                 is GoogleAuthOutcome.Success -> {
                                     profile = repository.linkGoogleAccount(
@@ -545,17 +589,11 @@ fun IeltsAppShell(
                                         outcome.displayName,
                                         outcome.email,
                                     )
-                                    authStatusMessage = "Đăng nhập Google thành công (${outcome.displayName})."
+                                    authStatusMessage = "Đã đăng nhập (${outcome.displayName})."
                                 }
-                                is GoogleAuthOutcome.NotConfigured -> {
-                                    authStatusMessage = outcome.message
-                                }
-                                GoogleAuthOutcome.Cancelled -> {
-                                    authStatusMessage = "Đã hủy đăng nhập Google."
-                                }
-                                is GoogleAuthOutcome.Failed -> {
-                                    authStatusMessage = "Lỗi Google Sign-In: ${outcome.message}"
-                                }
+                                is GoogleAuthOutcome.NotConfigured -> authStatusMessage = outcome.message
+                                GoogleAuthOutcome.Cancelled -> authStatusMessage = "Đã hủy đăng nhập."
+                                is GoogleAuthOutcome.Failed -> authStatusMessage = "Đăng nhập chưa thành công."
                             }
                         }
                     },
@@ -563,58 +601,18 @@ fun IeltsAppShell(
                         scope.launch {
                             authManager.signOut()
                             profile = repository.signOutToGuest()
-                            authStatusMessage = "Đã chuyển về chế độ Guest Offline."
+                            authStatusMessage = "Đã đăng xuất."
                         }
                     },
-                    onSaveByokKey = { provider, key ->
-                        vault.saveSecret(KeystoreVault.KEY_BYOK_PROVIDER, provider)
-                        vault.saveSecret(KeystoreVault.KEY_BYOK_API, key)
-                        byokProvider = provider
-                        byokMaskedKey = vault.maskedPreview(KeystoreVault.KEY_BYOK_API)
-                    },
-                    onClearByokKey = {
-                        vault.clearSecret(KeystoreVault.KEY_BYOK_API)
-                        byokMaskedKey = null
-                    },
-                    onCheckForUpdate = {
-                        scope.launch {
-                            isCheckingUpdate = true
-                            updateStatusMessage = null
-                            runCatching { repository.checkForAppUpdate() }
-                                .onSuccess { res ->
-                                    updateResult = res
-                                    verifiedApkPath = null
-                                    downloadProgress = null
-                                    dialogStatusMessage = null
-                                    showUpdateDialog = true
-                                    updateStatusMessage = if (res.updateAvailable) {
-                                        "Có bản mới ${res.tag} (${res.latestVersionName})"
-                                    } else {
-                                        "Đang ở bản mới nhất (${res.tag})."
-                                    }
-                                }
-                                .onFailure { err ->
-                                    updateStatusMessage = "Chưa lấy được latest.json: ${err.message}"
-                                }
-                            isCheckingUpdate = false
-                        }
-                    },
-                    onCycleGlassTier = {
-                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        tierOverride = when (tierOverride) {
-                            null -> GlassTier.TIER_1_FULL_AGSL
-                            GlassTier.TIER_1_FULL_AGSL -> GlassTier.TIER_2_LIGHT_GLASS
-                            GlassTier.TIER_2_LIGHT_GLASS -> GlassTier.TIER_3_CRISP_FROST
-                            GlassTier.TIER_3_CRISP_FROST -> null
-                        }
-                    },
-                    onToggleTheme = onToggleTheme,
+                    onOpenSettings = { showSettings = true },
                 )
             }
 
-            Spacer(modifier = Modifier.height(120.dp))
+            // Generous bottom clearance so scrolling never collides behind the Floating Glass Dock
+            Spacer(modifier = Modifier.height(140.dp))
         }
 
+        // Top subtle status bar fade
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -623,8 +621,25 @@ fun IeltsAppShell(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
                             MaterialTheme.colorScheme.background.copy(alpha = 0.0f),
+                        ),
+                    ),
+                ),
+        )
+
+        // Bottom subtle atmospheric veil so content fades softly behind the Floating Liquid Glass Bar
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(110.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.0f),
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.82f),
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
                         ),
                     ),
                 ),
@@ -646,7 +661,7 @@ fun IeltsAppShell(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
             FloatingGlassBottomBar(
                 selectedTab = selectedTab,
@@ -694,41 +709,18 @@ fun IeltsAppShell(
                 onInstallApk = { path ->
                     when (val res = ApkInstaller.installVerifiedApk(context, File(path))) {
                         ApkInstallLaunchResult.SessionCommitted -> {
-                            dialogStatusMessage = "Đã gửi APK xác thực tới Android PackageInstaller..."
+                            dialogStatusMessage = "Đang mở trình cài đặt bản cập nhật..."
                         }
                         ApkInstallLaunchResult.PermissionRequired -> {
-                            dialogStatusMessage = "Hãy bật quyền \"Cài đặt ứng dụng không xác định\" rồi bấm lại."
+                            dialogStatusMessage = "Vui lòng cho phép cài ứng dụng từ nguồn này rồi bấm lại."
                         }
                         is ApkInstallLaunchResult.Failed -> {
-                            dialogStatusMessage = "Lỗi PackageInstaller: ${res.message}"
+                            dialogStatusMessage = "Cài đặt chưa thành công: ${res.message}"
                         }
                     }
                 },
                 onDismiss = { showUpdateDialog = false },
             )
         }
-    }
-}
-
-@Composable
-private fun HeaderPill(
-    label: String,
-    borderColor: Color,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            softWrap = false,
-        )
     }
 }

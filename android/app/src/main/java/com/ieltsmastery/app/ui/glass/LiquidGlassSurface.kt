@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -24,8 +25,8 @@ import com.ieltsmastery.app.ui.theme.AcademicPalette
 import android.graphics.RenderEffect as AndroidRenderEffect
 
 /**
- * Applies the Tier 1 AGSL Liquid Glass shader or Tier 2 static blur onto the backdrop layer.
- * For Tier 3 (Crisp Frost), the backdrop stays untouched with zero real-time blur cost.
+ * Applies the Tier 1 AGSL Liquid Glass shader onto the backdrop layer with silky 18dp optical blur
+ * and crisp luminous rim refraction. Tier 3 keeps backdrop untouched for zero GPU overhead.
  */
 @Composable
 fun Modifier.liquidGlassBackdrop(
@@ -37,9 +38,9 @@ fun Modifier.liquidGlassBackdrop(
 ): Modifier {
     val density = LocalDensity.current
     val cornerRadiusPx = with(density) { cornerRadius.toPx() }
-    val blurRadiusPx = with(density) { 10.dp.toPx() }
+    val blurRadiusPx = with(density) { 18.dp.toPx() }
     val tintColor = if (darkTheme) AcademicPalette.GlassTintDark else AcademicPalette.GlassTintLight
-    val specIntensity = if (darkTheme) 0.24f else 0.42f
+    val specIntensity = if (darkTheme) 0.26f else 0.45f
 
     if (tier == GlassTier.TIER_1_FULL_AGSL && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val shader = remember { LiquidGlassShader.createShader() }
@@ -60,32 +61,32 @@ fun Modifier.liquidGlassBackdrop(
 }
 
 /**
- * Foreground floating Liquid Glass container that pairs with [liquidGlassBackdrop].
- * Ensures sharp text (>= 4.5:1 contrast) and adapts cleanly across all 3 performance tiers.
+ * Foreground floating Liquid Glass container pairing with [liquidGlassBackdrop].
+ * Adds subtle atmospheric separation and guarantees >= 4.5:1 label readability on every tier.
  */
 @Composable
 fun LiquidGlassSurface(
     tier: GlassTier,
     darkTheme: Boolean,
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 26.dp,
+    cornerRadius: Dp = 28.dp,
     usesBackdropShader: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     val hairlineTop = if (darkTheme) AcademicPalette.GlassHairlineDark else AcademicPalette.GlassHairlineLight
-    val hairlineBottom = if (darkTheme) AcademicPalette.GlassDividerDark else AcademicPalette.GlassDividerLight
+    val hairlineBottom = if (darkTheme) AcademicPalette.BorderDark else AcademicPalette.BorderLight
 
     val surfaceFill = when (tier) {
         GlassTier.TIER_1_FULL_AGSL -> {
             if (usesBackdropShader && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                Color.Transparent
+                if (darkTheme) Color(0x30161B21) else Color(0x38FFFFFF)
             } else {
-                if (darkTheme) Color(0xEB161A20) else Color(0xEEF8F6F1)
+                if (darkTheme) Color(0xF0181D23) else Color(0xF5FFFFFF)
             }
         }
         GlassTier.TIER_2_LIGHT_GLASS -> {
-            if (darkTheme) Color(0xE0181C22) else Color(0xE6F7F5F0)
+            if (darkTheme) Color(0xE8181D23) else Color(0xEEFFFFFF)
         }
         GlassTier.TIER_3_CRISP_FROST -> {
             if (darkTheme) AcademicPalette.CrispFrostDark else AcademicPalette.CrispFrostLight
@@ -96,8 +97,8 @@ fun LiquidGlassSurface(
         if (tier == GlassTier.TIER_2_LIGHT_GLASS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Modifier.graphicsLayer {
                 renderEffect = AndroidRenderEffect.createBlurEffect(
-                    18f,
-                    18f,
+                    22f,
+                    22f,
                     Shader.TileMode.CLAMP,
                 ).asComposeRenderEffect()
             }
@@ -107,6 +108,12 @@ fun LiquidGlassSurface(
 
     Box(
         modifier = modifier
+            .shadow(
+                elevation = if (darkTheme) 12.dp else 10.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = if (darkTheme) 0.35f else 0.10f),
+                spotColor = Color.Black.copy(alpha = if (darkTheme) 0.35f else 0.12f),
+            )
             .clip(shape)
             .border(
                 width = 1.dp,
@@ -116,7 +123,6 @@ fun LiquidGlassSurface(
                 shape = shape,
             ),
     ) {
-        // Fill layer (blurred only in Tier 2; transparent in Tier 1 because backdrop shader handles glass optics)
         Box(
             modifier = Modifier
                 .matchParentSize()
