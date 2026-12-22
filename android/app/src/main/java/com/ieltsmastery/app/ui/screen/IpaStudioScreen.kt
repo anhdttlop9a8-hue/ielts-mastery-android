@@ -1,6 +1,5 @@
 package com.ieltsmastery.app.ui.screen
 
-import android.speech.tts.TextToSpeech
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,10 +48,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.ieltsmastery.app.audio.EnglishSpeechPlayer
 import com.ieltsmastery.app.ui.theme.AcademicPalette
 import uniffi.ielts_core.IpaSoundRecord
 import uniffi.ielts_core.MinimalPairRecord
-import java.util.Locale
 
 private enum class IpaStudioTab(val label: String) {
     CHART("Bảng 44 âm"),
@@ -73,28 +72,21 @@ fun IpaStudioScreen(
     val view = LocalView.current
     val borderColor = AcademicPalette.border(darkTheme)
 
-    var ttsReady by remember { mutableStateOf(false) }
-    var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
+    val speechPlayer = remember { EnglishSpeechPlayer(context) }
+    var audioHint by remember { mutableStateOf<String?>(null) }
 
-    DisposableEffect(context) {
-        var engine: TextToSpeech? = null
-        engine = TextToSpeech(context.applicationContext) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                engine?.language = Locale.UK
-                ttsReady = true
-            }
-        }
-        ttsEngine = engine
-        onDispose {
-            runCatching { engine?.stop() }
-            runCatching { engine?.shutdown() }
-        }
+    DisposableEffect(speechPlayer) {
+        onDispose { speechPlayer.release() }
     }
 
     fun speakWord(text: String, slow: Boolean) {
-        if (!ttsReady) return
-        ttsEngine?.setSpeechRate(if (slow) 0.70f else 0.96f)
-        ttsEngine?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ipa_${System.nanoTime()}")
+        audioHint = null
+        speechPlayer.speak(
+            text = text,
+            accentTag = "en-GB",
+            speed = if (slow) 0.72f else 0.96f,
+            onError = { msg -> audioHint = msg },
+        )
     }
 
     var activeTab by remember { mutableStateOf(IpaStudioTab.CHART) }
@@ -198,6 +190,18 @@ fun IpaStudioScreen(
         Spacer(modifier = Modifier.height(6.dp))
         HorizontalDivider(color = borderColor)
 
+        if (!audioHint.isNullOrBlank()) {
+            Text(
+                text = audioHint.orEmpty(),
+                style = MaterialTheme.typography.labelMedium,
+                color = AcademicPalette.WarmAmber,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(AcademicPalette.amberTint(darkTheme))
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+            )
+        }
+
         if (activeTab == IpaStudioTab.CHART) {
             Column(
                 modifier = Modifier
@@ -207,8 +211,8 @@ fun IpaStudioScreen(
             ) {
                 // Category selector (12 / 8 / 24)
                 val categories = listOf(
-                    "monophthong" to "Nguyên âm đơn (12)",
-                    "diphthong" to "Nguyên âm đôi (8)",
+                    "monophthong" to "Đơn (12)",
+                    "diphthong" to "Đôi (8)",
                     "consonant" to "Phụ âm (24)",
                 )
                 Row(

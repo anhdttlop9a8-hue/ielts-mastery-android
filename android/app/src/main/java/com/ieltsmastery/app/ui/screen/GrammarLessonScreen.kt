@@ -1,6 +1,5 @@
 package com.ieltsmastery.app.ui.screen
 
-import android.speech.tts.TextToSpeech
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,9 +46,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.ieltsmastery.app.audio.EnglishSpeechPlayer
 import com.ieltsmastery.app.ui.theme.AcademicPalette
 import uniffi.ielts_core.GrammarLessonRecord
-import java.util.Locale
 
 @Composable
 fun GrammarLessonScreen(
@@ -62,27 +61,17 @@ fun GrammarLessonScreen(
     val view = LocalView.current
     val borderColor = AcademicPalette.border(darkTheme)
 
-    var ttsReady by remember { mutableStateOf(false) }
-    var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
-    DisposableEffect(context) {
-        var engine: TextToSpeech? = null
-        engine = TextToSpeech(context.applicationContext) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                engine?.language = Locale.UK
-                ttsReady = true
-            }
-        }
-        ttsEngine = engine
-        onDispose {
-            runCatching { engine?.stop() }
-            runCatching { engine?.shutdown() }
-        }
+    val speechPlayer = remember { EnglishSpeechPlayer(context) }
+    DisposableEffect(speechPlayer) {
+        onDispose { speechPlayer.release() }
     }
 
     fun speak(sentence: String) {
-        if (!ttsReady) return
-        ttsEngine?.setSpeechRate(0.92f)
-        ttsEngine?.speak(sentence, TextToSpeech.QUEUE_FLUSH, null, "gram_${System.nanoTime()}")
+        speechPlayer.speak(
+            text = sentence,
+            accentTag = "en-GB",
+            speed = 0.94f,
+        )
     }
 
     // 0 = Theory & Formulas, 1 = Vietnamese Mistakes, 2 = 5-Question Practice, 3 = Summary

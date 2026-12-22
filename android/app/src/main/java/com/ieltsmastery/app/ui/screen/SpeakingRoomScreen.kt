@@ -2,7 +2,6 @@ package com.ieltsmastery.app.ui.screen
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.speech.tts.TextToSpeech
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.ieltsmastery.app.audio.EnglishSpeechPlayer
 import com.ieltsmastery.app.audio.SpeakingAudioRecorder
 import com.ieltsmastery.app.ui.theme.AcademicPalette
 import kotlinx.coroutines.delay
@@ -84,21 +84,10 @@ fun SpeakingRoomScreen(
     val liveLevel by recorder.liveLevel.collectAsState()
     val hasRecording by recorder.hasRecording.collectAsState()
 
-    var ttsReady by remember { mutableStateOf(false) }
-    var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
-    DisposableEffect(context) {
-        var engine: TextToSpeech? = null
-        engine = TextToSpeech(context.applicationContext) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                val tag = topic.examinerAccent
-                engine?.language = Locale.forLanguageTag(tag)
-                ttsReady = true
-            }
-        }
-        ttsEngine = engine
+    val speechPlayer = remember { EnglishSpeechPlayer(context) }
+    DisposableEffect(speechPlayer) {
         onDispose {
-            runCatching { engine?.stop() }
-            runCatching { engine?.shutdown() }
+            speechPlayer.release()
             recorder.release()
         }
     }
@@ -232,20 +221,21 @@ fun SpeakingRoomScreen(
                         )
                         OutlinedButton(
                             onClick = {
-                                if (ttsReady) {
-                                    val spoken = buildString {
-                                        append(topic.promptText)
+                                val spoken = buildString {
+                                    append(topic.promptText)
+                                    append(". ")
+                                    topic.bulletPoints.forEach { bp ->
+                                        append(bp)
                                         append(". ")
-                                        topic.bulletPoints.forEach { bp ->
-                                            append(bp)
-                                            append(". ")
-                                        }
                                     }
-                                    ttsEngine?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "examiner_q")
-                                    statusMessage = "Đang phát câu hỏi giọng giám khảo (${topic.examinerAccent})..."
-                                } else {
-                                    statusMessage = "TTS chưa sẵn sàng trên thiết bị."
                                 }
+                                statusMessage = "Đang phát câu hỏi giọng giám khảo (${topic.examinerAccent})..."
+                                speechPlayer.speak(
+                                    text = spoken,
+                                    accentTag = topic.examinerAccent,
+                                    speed = 0.96f,
+                                    onError = { msg -> statusMessage = msg },
+                                )
                             },
                             shape = RoundedCornerShape(10.dp),
                         ) {

@@ -1,6 +1,5 @@
 package com.ieltsmastery.app.ui.screen
 
-import android.speech.tts.TextToSpeech
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,10 +46,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.ieltsmastery.app.audio.EnglishSpeechPlayer
 import com.ieltsmastery.app.ui.theme.AcademicPalette
 import uniffi.ielts_core.VocabTopicRecord
 import uniffi.ielts_core.VocabWordRecord
-import java.util.Locale
 
 private data class VocabQuizItem(
     val word: VocabWordRecord,
@@ -91,27 +90,17 @@ fun VocabLessonScreen(
     val view = LocalView.current
     val borderColor = AcademicPalette.border(darkTheme)
 
-    var ttsReady by remember { mutableStateOf(false) }
-    var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
-    DisposableEffect(context) {
-        var engine: TextToSpeech? = null
-        engine = TextToSpeech(context.applicationContext) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                engine?.language = Locale.UK
-                ttsReady = true
-            }
-        }
-        ttsEngine = engine
-        onDispose {
-            runCatching { engine?.stop() }
-            runCatching { engine?.shutdown() }
-        }
+    val speechPlayer = remember { EnglishSpeechPlayer(context) }
+    DisposableEffect(speechPlayer) {
+        onDispose { speechPlayer.release() }
     }
 
     fun speak(text: String, slow: Boolean) {
-        if (!ttsReady) return
-        ttsEngine?.setSpeechRate(if (slow) 0.70f else 0.94f)
-        ttsEngine?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "voc_${System.nanoTime()}")
+        speechPlayer.speak(
+            text = text,
+            accentTag = "en-GB",
+            speed = if (slow) 0.72f else 0.96f,
+        )
     }
 
     // 0 = Study Cards, 1 = Quick 5-Q Check, 2 = Completed & Saved to FSRS
