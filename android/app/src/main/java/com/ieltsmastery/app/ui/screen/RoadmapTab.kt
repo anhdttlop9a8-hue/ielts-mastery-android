@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ieltsmastery.app.ui.theme.AcademicPalette
+import uniffi.ielts_core.FoundationSummaryRecord
 import uniffi.ielts_core.InstalledPackRecord
 import uniffi.ielts_core.PackCatalogEntry
 import uniffi.ielts_core.UserProfileRecord
@@ -140,6 +141,7 @@ private val EFFORT_TIERS = listOf(
 @Composable
 fun RoadmapTab(
     profile: UserProfileRecord?,
+    foundationSummary: FoundationSummaryRecord?,
     catalog: List<PackCatalogEntry>,
     installedPacks: List<InstalledPackRecord>,
     isLoadingCatalog: Boolean,
@@ -148,6 +150,7 @@ fun RoadmapTab(
     darkTheme: Boolean,
     onUpdateGoal: (Double, Double, String) -> Unit,
     onStartPlacementTest: () -> Unit,
+    onOpenFoundation: () -> Unit,
     onOpenPractice: () -> Unit,
     onRefreshCatalog: () -> Unit,
     onInstallPack: (PackCatalogEntry) -> Unit,
@@ -430,7 +433,7 @@ fun RoadmapTab(
                             Button(
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                    onOpenPractice()
+                                    if (spec.stage == 1) onOpenFoundation() else onOpenPractice()
                                 },
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
@@ -439,8 +442,14 @@ fun RoadmapTab(
                                 ),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
+                                val ctaLabel = if (spec.stage == 1) {
+                                    val pct = foundationSummary?.overallProgressPct ?: 0
+                                    "Vào học Chặng 1 ($pct% đã xong) →"
+                                } else {
+                                    "Mở bài luyện phù hợp Chặng ${spec.stage}"
+                                }
                                 Text(
-                                    text = "Mở bài luyện phù hợp Chặng ${spec.stage}",
+                                    text = ctaLabel,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
                             }

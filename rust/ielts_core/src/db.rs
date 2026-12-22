@@ -5,6 +5,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{params, Connection, OptionalExtension};
 
+use crate::foundation::{
+    builtin_grammar_lessons, builtin_ipa_sounds, builtin_vocab_topics, FoundationSummaryRecord,
+};
 use crate::fsrs::{schedule_fsrs5_review, FsrsCardRecord, FsrsReviewOutcome};
 use crate::leaderboard::{
     build_effort_segmented_league, compute_anti_cheat_hash, compute_verified_session_xp,
@@ -161,7 +164,14 @@ pub fn init_database(conn: &Connection) -> Result<(), CoreError> {
             created_at INTEGER NOT NULL
         );
 
-        PRAGMA user_version = 3;
+        CREATE TABLE IF NOT EXISTS foundation_progress (
+            lesson_id TEXT PRIMARY KEY,
+            category TEXT NOT NULL,
+            score_pct INTEGER NOT NULL DEFAULT 100,
+            completed_at INTEGER NOT NULL
+        );
+
+        PRAGMA user_version = 4;
         "#,
     )
     .map_err(map_db_err)?;
@@ -1066,6 +1076,126 @@ pub fn query_leaderboard(conn: &Connection) -> Result<Vec<LeaderboardRowRecord>,
     ))
 }
 
+pub fn mark_foundation_lesson_completed(
+    conn: &Connection,
+    lesson_id: &str,
+    category: &str,
+    score_pct: i32,
+) -> Result<FoundationSummaryRecord, CoreError> {
+    let clean_id = lesson_id.trim();
+    if clean_id.is_empty() {
+        return Err(CoreError::DatabaseError {
+            detail: "lesson_id cannot be empty".to_string(),
+        });
+    }
+    let now = now_unix_secs();
+    let clamped_score = score_pct.clamp(0, 100);
+    conn.execute(
+        "INSERT INTO foundation_progress (lesson_id, category, score_pct, completed_at)
+         VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(lesson_id) DO UPDATE SET
+            score_pct = MAX(foundation_progress.score_pct, excluded.score_pct),
+            completed_at = excluded.completed_at",
+        params![clean_id, category.trim(), clamped_score, now],
+    )
+    .map_err(map_db_err)?;
+
+    // Award verified XP for grammar, vocab, or minimal pair completion
+    if category == "grammar" || category == "vocab" || category == "minimal_pair" {
+        let session_key = format!("foundation:{clean_id}");
+        let _ = record_verified_session_xp(conn, &session_key, "fsrs", 60, clamped_score);
+    }
+
+    query_foundation_summary(conn)
+}
+
+pub fn query_foundation_summary(conn: &Connection) -> Result<FoundationSummaryRecord, CoreError> {
+    let mut stmt = conn
+        .prepare("SELECT lesson_id, category FROM foundation_progress")
+        .map_err(map_db_err)?;
+
+    let rows = stmt
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(map_db_err)?;
+
+    let mut completed_ids = Vec::new();
+    let mut ipa_mastered = 0i32;
+    let mut minimal_pair_done = false;
+    let mut grammar_done = 0i32;
+    let mut vocab_done = 0i32;
+
+    for row in rows {
+        let (id, cat) = row.map_err(map_db_err)?;
+        match cat.as_str() {
+            "ipa" => ipa_mastered += 1,
+            "minimal_pair" => minimal_pair_done = true,
+            "grammar" => grammar_done += 1,
+            "vocab" => vocab_done += 1,
+            _ => {}
+        }
+        completed_ids.push(id);
+    }
+
+    let ipa_total = builtin_ipa_sounds().len() as i32;
+    let grammar_total = builtin_grammar_lessons().len() as i32;
+    let vocab_total = builtin_vocab_topics().len() as i32;
+
+    // Weighted overall Foundation progress (IPA 25%, Minimal Pairs 10%, Grammar 30%, Vocab 35%)
+    let ipa_pct = (ipa_mastered.min(ipa_total) as f64 / ipa_total.max(1) as f64) * 25.0;
+    let mp_pct = if minimal_pair_done { 10.0 } else { 0.0 };
+    let gram_pct = (grammar_done.min(grammar_total) as f64 / grammar_total.max(1) as f64) * 30.0;
+    let vocab_pct = (vocab_done.min(vocab_total) as f64 / vocab_total.max(1) as f64) * 35.0;
+    let overall = (ipa_pct + mp_pct + gram_pct + vocab_pct).round() as i32;
+
+    Ok(FoundationSummaryRecord {
+        ipa_mastered_count: ipa_mastered,
+        ipa_total_count: ipa_total,
+        minimal_pair_completed: minimal_pair_done,
+        grammar_completed_count: grammar_done,
+        grammar_total_count: grammar_total,
+        vocab_completed_count: vocab_done,
+        vocab_total_count: vocab_total,
+        overall_progress_pct: overall.clamp(0, 100),
+        completed_lesson_ids: completed_ids,
+    })
+}
+
+pub fn import_vocab_topic_cards(conn: &mut Connection, topic_id: &str) -> Result<i32, CoreError> {
+    let topics = builtin_vocab_topics();
+    let topic = topics
+        .into_iter()
+        .find(|t| t.topic_id == topic_id)
+        .ok_or_else(|| CoreError::DatabaseError {
+            detail: format!("Unknown vocab topic: {topic_id}"),
+        })?;
+
+    let now = now_unix_secs();
+    let tx = conn.transaction().map_err(map_db_err)?;
+    let mut inserted = 0i32;
+
+    for w in &topic.words {
+        let card_id = format!("ngsl:{}:{}", topic.topic_id, w.word.to_ascii_lowercase());
+        let term_label = format!("{} [{}] ({}) — {}", w.word, w.ipa, w.part_of_speech, w.meaning_vi);
+        let ctx = format!("{} ({})", w.example_en, w.example_vi);
+        let changed = tx
+            .execute(
+                "INSERT OR IGNORE INTO fsrs_card
+                    (card_id, term_or_pattern, context_sentence, stability, difficulty, due_ts, reps, lapses)
+                 VALUES (?1, ?2, ?3, 1.0, 5.0, ?4, 0, 0)",
+                params![card_id, term_label, ctx, now],
+            )
+            .map_err(map_db_err)?;
+        if changed > 0 {
+            inserted += 1;
+        }
+    }
+    tx.commit().map_err(map_db_err)?;
+
+    Ok(inserted)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1146,5 +1276,15 @@ mod tests {
         let board = query_leaderboard(&conn).unwrap();
         assert_eq!(board.len(), 6);
         assert!(board.iter().any(|r| r.is_current_user && r.weekly_verified_xp >= claim.awarded_xp));
+
+        // Foundation progress & NGSL FSRS import
+        let f1 = mark_foundation_lesson_completed(&conn, "ipa-i-long", "ipa", 100).unwrap();
+        assert_eq!(f1.ipa_mastered_count, 1);
+        let f2 = mark_foundation_lesson_completed(&conn, "gram-01-tobe", "grammar", 100).unwrap();
+        assert_eq!(f2.grammar_completed_count, 1);
+        let imported = import_vocab_topic_cards(&mut conn, "vocab-01-greetings").unwrap();
+        assert_eq!(imported, 13);
+        let imported_again = import_vocab_topic_cards(&mut conn, "vocab-01-greetings").unwrap();
+        assert_eq!(imported_again, 0);
     }
 }

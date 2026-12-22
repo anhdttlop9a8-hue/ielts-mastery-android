@@ -65,10 +65,14 @@ import com.ieltsmastery.app.ui.glass.GlassTierResolver
 import com.ieltsmastery.app.ui.glass.liquidGlassBackdrop
 import kotlinx.coroutines.launch
 import uniffi.ielts_core.DashboardStats
+import uniffi.ielts_core.FoundationSummaryRecord
 import uniffi.ielts_core.FsrsCardRecord
+import uniffi.ielts_core.GrammarLessonRecord
 import uniffi.ielts_core.InstalledPackRecord
+import uniffi.ielts_core.IpaSoundRecord
 import uniffi.ielts_core.LeaderboardRowRecord
 import uniffi.ielts_core.ListeningSessionRecord
+import uniffi.ielts_core.MinimalPairRecord
 import uniffi.ielts_core.MistakeLogRecord
 import uniffi.ielts_core.PackCatalogEntry
 import uniffi.ielts_core.PlacementQuestionRecord
@@ -78,6 +82,7 @@ import uniffi.ielts_core.ReadingPassageDetail
 import uniffi.ielts_core.SpeakingCueCardRecord
 import uniffi.ielts_core.UpdateCheckResult
 import uniffi.ielts_core.UserProfileRecord
+import uniffi.ielts_core.VocabTopicRecord
 import uniffi.ielts_core.WritingPromptRecord
 import java.io.File
 import java.util.UUID
@@ -108,6 +113,10 @@ fun IeltsAppShell(
     var selectedPracticeSection by remember { mutableStateOf(PracticeSection.READING) }
 
     var showPlacementTest by remember { mutableStateOf(false) }
+    var showFoundationHub by remember { mutableStateOf(false) }
+    var showIpaStudio by remember { mutableStateOf(false) }
+    var activeGrammarLesson by remember { mutableStateOf<GrammarLessonRecord?>(null) }
+    var activeVocabTopic by remember { mutableStateOf<VocabTopicRecord?>(null) }
     var activeReadingDetail by remember { mutableStateOf<ReadingPassageDetail?>(null) }
     var activeReadingHighlights by remember { mutableStateOf<List<ReadingHighlightRecord>>(emptyList()) }
     var activeListeningSession by remember { mutableStateOf<ListeningSessionRecord?>(null) }
@@ -116,6 +125,11 @@ fun IeltsAppShell(
 
     var profile by remember { mutableStateOf<UserProfileRecord?>(null) }
     var stats by remember { mutableStateOf<DashboardStats?>(null) }
+    var foundationSummary by remember { mutableStateOf<FoundationSummaryRecord?>(null) }
+    var ipaSounds by remember { mutableStateOf<List<IpaSoundRecord>>(emptyList()) }
+    var minimalPairs by remember { mutableStateOf<List<MinimalPairRecord>>(emptyList()) }
+    var grammarLessons by remember { mutableStateOf<List<GrammarLessonRecord>>(emptyList()) }
+    var vocabTopics by remember { mutableStateOf<List<VocabTopicRecord>>(emptyList()) }
     var installedPacks by remember { mutableStateOf<List<InstalledPackRecord>>(emptyList()) }
     var practiceItems by remember { mutableStateOf<List<PracticeItemSummary>>(emptyList()) }
     var listeningSessions by remember { mutableStateOf<List<ListeningSessionRecord>>(emptyList()) }
@@ -155,6 +169,11 @@ fun IeltsAppShell(
         runCatching {
             profile = repository.getProfile()
             stats = repository.getDashboardStats()
+            foundationSummary = repository.getFoundationSummary()
+            ipaSounds = repository.getIpaSounds()
+            minimalPairs = repository.getMinimalPairs()
+            grammarLessons = repository.getGrammarLessons()
+            vocabTopics = repository.getVocabTopics()
             installedPacks = repository.listInstalledPacks()
             practiceItems = repository.listPracticeItems()
             listeningSessions = repository.getListeningSessions()
@@ -307,7 +326,89 @@ fun IeltsAppShell(
         return
     }
 
-    // 3. Full-Screen Focus Mode Rooms
+    // 3. Full-Screen Focus Mode Rooms (Stage 1 Foundation lessons + 4 Skills)
+    if (showIpaStudio) {
+        IpaStudioScreen(
+            sounds = ipaSounds,
+            minimalPairs = minimalPairs,
+            completedIds = foundationSummary?.completedLessonIds?.toSet().orEmpty(),
+            darkTheme = darkTheme,
+            onMarkSoundMastered = { soundId ->
+                scope.launch {
+                    runCatching { repository.completeFoundationLesson(soundId, "ipa", 100) }
+                        .onSuccess { foundationSummary = it }
+                }
+            },
+            onCompleteMinimalPairs = { scorePct ->
+                scope.launch {
+                    runCatching { repository.completeFoundationLesson("ipa-minimal-pairs", "minimal_pair", scorePct) }
+                        .onSuccess {
+                            foundationSummary = it
+                            reloadLocalState()
+                        }
+                }
+            },
+            onExit = { showIpaStudio = false },
+        )
+        return
+    }
+
+    val openGrammar = activeGrammarLesson
+    if (openGrammar != null) {
+        GrammarLessonScreen(
+            lesson = openGrammar,
+            darkTheme = darkTheme,
+            onCompleteLesson = { scorePct ->
+                scope.launch {
+                    runCatching { repository.completeFoundationLesson(openGrammar.lessonId, "grammar", scorePct) }
+                        .onSuccess {
+                            foundationSummary = it
+                            reloadLocalState()
+                        }
+                }
+            },
+            onExit = { activeGrammarLesson = null },
+        )
+        return
+    }
+
+    val openVocab = activeVocabTopic
+    if (openVocab != null) {
+        VocabLessonScreen(
+            topic = openVocab,
+            darkTheme = darkTheme,
+            onFinishAndSaveToFsrs = { scorePct, cb ->
+                scope.launch {
+                    val saved = runCatching { repository.importVocabTopicToFsrs(openVocab.topicId) }
+                        .getOrDefault(0)
+                    runCatching { repository.completeFoundationLesson(openVocab.topicId, "vocab", scorePct) }
+                        .onSuccess { foundationSummary = it }
+                    reloadLocalState()
+                    cb(saved)
+                }
+            },
+            onExit = { activeVocabTopic = null },
+        )
+        return
+    }
+
+    if (showFoundationHub) {
+        FoundationHubScreen(
+            summary = foundationSummary,
+            grammarLessons = grammarLessons,
+            vocabTopics = vocabTopics,
+            darkTheme = darkTheme,
+            onOpenIpaStudio = { showIpaStudio = true },
+            onOpenGrammarLesson = { lesson -> activeGrammarLesson = lesson },
+            onOpenVocabTopic = { topic -> activeVocabTopic = topic },
+            onExit = {
+                showFoundationHub = false
+                scope.launch { reloadLocalState() }
+            },
+        )
+        return
+    }
+
     val openReading = activeReadingDetail
     if (openReading != null) {
         ReadingRoomScreen(
@@ -466,7 +567,9 @@ fun IeltsAppShell(
                 AppTab.TODAY -> TodayTab(
                     profile = profile,
                     stats = stats,
+                    foundationSummary = foundationSummary,
                     darkTheme = darkTheme,
+                    onOpenFoundation = { showFoundationHub = true },
                     onContinueRoadmap = {
                         selectedTab = AppTab.ROADMAP
                         scope.launch { scrollState.animateScrollTo(0) }
@@ -485,6 +588,7 @@ fun IeltsAppShell(
 
                 AppTab.ROADMAP -> RoadmapTab(
                     profile = profile,
+                    foundationSummary = foundationSummary,
                     catalog = catalog,
                     installedPacks = installedPacks,
                     isLoadingCatalog = isLoadingCatalog,
@@ -502,6 +606,7 @@ fun IeltsAppShell(
                         }
                     },
                     onStartPlacementTest = { showPlacementTest = true },
+                    onOpenFoundation = { showFoundationHub = true },
                     onOpenPractice = {
                         selectedTab = AppTab.PRACTICE
                         scope.launch { scrollState.animateScrollTo(0) }

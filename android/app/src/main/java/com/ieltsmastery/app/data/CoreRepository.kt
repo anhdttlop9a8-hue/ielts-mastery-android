@@ -8,12 +8,16 @@ import kotlinx.coroutines.withContext
 import uniffi.ielts_core.BandCalculationResult
 import uniffi.ielts_core.CoreDiagnostics
 import uniffi.ielts_core.DashboardStats
+import uniffi.ielts_core.FoundationSummaryRecord
 import uniffi.ielts_core.FsrsCardRecord
 import uniffi.ielts_core.FsrsReviewOutcome
+import uniffi.ielts_core.GrammarLessonRecord
 import uniffi.ielts_core.IeltsCoreEngine
 import uniffi.ielts_core.InstalledPackRecord
+import uniffi.ielts_core.IpaSoundRecord
 import uniffi.ielts_core.LeaderboardRowRecord
 import uniffi.ielts_core.ListeningSessionRecord
+import uniffi.ielts_core.MinimalPairRecord
 import uniffi.ielts_core.MistakeLogRecord
 import uniffi.ielts_core.PackCatalogEntry
 import uniffi.ielts_core.PlacementAnswerInput
@@ -28,13 +32,18 @@ import uniffi.ielts_core.SessionXpClaimResult
 import uniffi.ielts_core.SpeakingCueCardRecord
 import uniffi.ielts_core.UpdateCheckResult
 import uniffi.ielts_core.UserProfileRecord
+import uniffi.ielts_core.VocabTopicRecord
 import uniffi.ielts_core.WritingPromptRecord
 import uniffi.ielts_core.calculateOverallBand
 import uniffi.ielts_core.checkUpdateManifest
 import uniffi.ielts_core.coreDiagnostics
+import uniffi.ielts_core.listGrammarLessons
+import uniffi.ielts_core.listIpaSounds
 import uniffi.ielts_core.listListeningSessions
+import uniffi.ielts_core.listMinimalPairs
 import uniffi.ielts_core.listPlacementQuestions
 import uniffi.ielts_core.listSpeakingTopics
+import uniffi.ielts_core.listVocabTopics
 import uniffi.ielts_core.listWritingPrompts
 import uniffi.ielts_core.parsePackCatalog
 import java.io.File
@@ -171,6 +180,38 @@ class CoreRepository(context: Context) {
 
     suspend fun listLeaderboard(): List<LeaderboardRowRecord> = withContext(Dispatchers.IO) {
         engine.listLeaderboard()
+    }
+
+    suspend fun getIpaSounds(): List<IpaSoundRecord> = withContext(Dispatchers.IO) {
+        listIpaSounds()
+    }
+
+    suspend fun getMinimalPairs(): List<MinimalPairRecord> = withContext(Dispatchers.IO) {
+        listMinimalPairs()
+    }
+
+    suspend fun getGrammarLessons(): List<GrammarLessonRecord> = withContext(Dispatchers.IO) {
+        listGrammarLessons()
+    }
+
+    suspend fun getVocabTopics(): List<VocabTopicRecord> = withContext(Dispatchers.IO) {
+        listVocabTopics()
+    }
+
+    suspend fun getFoundationSummary(): FoundationSummaryRecord = withContext(Dispatchers.IO) {
+        engine.getFoundationSummary()
+    }
+
+    suspend fun completeFoundationLesson(
+        lessonId: String,
+        category: String,
+        scorePct: Int = 100,
+    ): FoundationSummaryRecord = withContext(Dispatchers.IO) {
+        engine.completeFoundationLesson(lessonId, category, scorePct)
+    }
+
+    suspend fun importVocabTopicToFsrs(topicId: String): Int = withContext(Dispatchers.IO) {
+        engine.importVocabTopicToFsrs(topicId)
     }
 
     suspend fun computeBand(

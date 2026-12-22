@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.ieltsmastery.app.ui.theme.AcademicPalette
 import uniffi.ielts_core.DashboardStats
+import uniffi.ielts_core.FoundationSummaryRecord
 import uniffi.ielts_core.UserProfileRecord
 import java.util.Calendar
 import java.util.Locale
@@ -46,7 +47,9 @@ import java.util.Locale
 fun TodayTab(
     profile: UserProfileRecord?,
     stats: DashboardStats?,
+    foundationSummary: FoundationSummaryRecord?,
     darkTheme: Boolean,
+    onOpenFoundation: () -> Unit,
     onContinueRoadmap: () -> Unit,
     onOpenFsrsReview: () -> Unit,
     onOpenPractice: () -> Unit,
@@ -85,7 +88,13 @@ fun TodayTab(
         else -> "1.5 giờ / ngày"
     }
 
-    val progressFraction = ((currentBand / targetBand.coerceAtLeast(1.0)).toFloat()).coerceIn(0.08f, 1f)
+    val foundationPct = foundationSummary?.overallProgressPct ?: 0
+    val isBeginnerStage = currentBand < 4.0
+    val progressFraction = if (isBeginnerStage) {
+        (foundationPct / 100f).coerceIn(0.05f, 1f)
+    } else {
+        ((currentBand / targetBand.coerceAtLeast(1.0)).toFloat()).coerceIn(0.08f, 1f)
+    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         // 1. Clean Personal Greeting Header (Zero debug pills!)
@@ -172,7 +181,14 @@ fun TodayTab(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = stageInfo.second,
+                    text = if (isBeginnerStage) {
+                        "Tiến độ Chặng 1: $foundationPct% · " +
+                            "IPA ${foundationSummary?.ipaMasteredCount ?: 0}/44 · " +
+                            "Ngữ pháp ${foundationSummary?.grammarCompletedCount ?: 0}/6 · " +
+                            "Từ vựng ${foundationSummary?.vocabCompletedCount ?: 0}/8"
+                    } else {
+                        stageInfo.second
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.85f),
                 )
@@ -190,7 +206,7 @@ fun TodayTab(
                 Button(
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        onContinueRoadmap()
+                        if (isBeginnerStage) onOpenFoundation() else onContinueRoadmap()
                     },
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -207,7 +223,11 @@ fun TodayTab(
                         modifier = Modifier.size(20.dp),
                     )
                     Text(
-                        text = "  Mở bài học trong Lộ trình",
+                        text = if (isBeginnerStage) {
+                            "  Vào học Chặng 1 (IPA · Ngữ pháp · Từ vựng)"
+                        } else {
+                            "  Mở bài học trong Lộ trình"
+                        },
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
@@ -232,9 +252,9 @@ fun TodayTab(
 
         DailyPlanStepCard(
             stepNumber = "1",
-            title = "Học nền tảng theo Chặng",
-            subtitle = if (currentBand < 4.0) {
-                "Bắt đầu từ phát âm, từ vựng căn bản & ngữ pháp dễ hiểu"
+            title = if (isBeginnerStage) "Học Chặng 1 · Nền tảng từ 0.0" else "Học nền tảng theo Chặng",
+            subtitle = if (isBeginnerStage) {
+                "44 âm IPA, 6 bài Ngữ pháp mất gốc & 100 từ NGSL song ngữ"
             } else {
                 "Xem bản đồ bài học theo đúng trình độ hiện tại của bạn"
             },
@@ -243,7 +263,7 @@ fun TodayTab(
             darkTheme = darkTheme,
             onClick = {
                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                onContinueRoadmap()
+                if (isBeginnerStage) onOpenFoundation() else onContinueRoadmap()
             },
         )
 

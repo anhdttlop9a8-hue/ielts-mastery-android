@@ -1,5 +1,6 @@
 mod band;
 mod db;
+mod foundation;
 mod fsrs;
 mod leaderboard;
 mod listening;
@@ -17,6 +18,11 @@ use rusqlite::Connection;
 
 pub use band::BandCalculationResult;
 pub use db::{DashboardStats, UserProfileRecord};
+pub use foundation::{
+    FoundationSummaryRecord, GrammarExampleRecord, GrammarExerciseRecord, GrammarLessonRecord,
+    GrammarMistakePair, IpaExampleWord, IpaSoundRecord, MinimalPairRecord, VocabTopicRecord,
+    VocabWordRecord,
+};
 pub use fsrs::{FsrsCardRecord, FsrsReviewOutcome};
 pub use leaderboard::{LeaderboardRowRecord, SessionXpClaimResult};
 pub use listening::{
@@ -282,6 +288,32 @@ impl IeltsCoreEngine {
         })?;
         db::query_leaderboard(&guard)
     }
+
+    pub fn complete_foundation_lesson(
+        &self,
+        lesson_id: String,
+        category: String,
+        score_pct: i32,
+    ) -> Result<FoundationSummaryRecord, CoreError> {
+        let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::mark_foundation_lesson_completed(&guard, &lesson_id, &category, score_pct)
+    }
+
+    pub fn get_foundation_summary(&self) -> Result<FoundationSummaryRecord, CoreError> {
+        let guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::query_foundation_summary(&guard)
+    }
+
+    pub fn import_vocab_topic_to_fsrs(&self, topic_id: String) -> Result<i32, CoreError> {
+        let mut guard = self.conn.lock().map_err(|_| CoreError::DatabaseError {
+            detail: "SQLite mutex poisoned".to_string(),
+        })?;
+        db::import_vocab_topic_cards(&mut guard, &topic_id)
+    }
 }
 
 #[uniffi::export]
@@ -369,6 +401,26 @@ pub fn analyze_speaking_pcm16(pcm_bytes: Vec<u8>, sample_rate_hz: i32) -> VadAna
 #[uniffi::export]
 pub fn list_placement_questions() -> Vec<PlacementQuestionRecord> {
     placement::builtin_placement_questions()
+}
+
+#[uniffi::export]
+pub fn list_ipa_sounds() -> Vec<IpaSoundRecord> {
+    foundation::builtin_ipa_sounds()
+}
+
+#[uniffi::export]
+pub fn list_minimal_pairs() -> Vec<MinimalPairRecord> {
+    foundation::builtin_minimal_pairs()
+}
+
+#[uniffi::export]
+pub fn list_grammar_lessons() -> Vec<GrammarLessonRecord> {
+    foundation::builtin_grammar_lessons()
+}
+
+#[uniffi::export]
+pub fn list_vocab_topics() -> Vec<VocabTopicRecord> {
+    foundation::builtin_vocab_topics()
 }
 
 #[cfg(test)]
