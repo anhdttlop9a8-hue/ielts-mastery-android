@@ -19,9 +19,10 @@ use rusqlite::Connection;
 pub use band::BandCalculationResult;
 pub use db::{DashboardStats, UserProfileRecord};
 pub use foundation::{
-    BilingualReadingRecord, BilingualSentenceRecord, FoundationSummaryRecord, GrammarExampleRecord,
-    GrammarExerciseRecord, GrammarLessonRecord, GrammarMistakePair, IpaExampleWord, IpaSoundRecord,
-    MinimalPairRecord, VocabTopicRecord, VocabWordRecord, WordLookupRecord,
+    BilingualReadingRecord, BilingualSentenceRecord, DailyStepRecord, FoundationSummaryRecord,
+    GrammarExampleRecord, GrammarExerciseRecord, GrammarLessonRecord, GrammarMistakePair,
+    IpaExampleWord, IpaSoundRecord, MinimalPairRecord, VocabTopicRecord, VocabWordRecord,
+    WordLookupRecord,
 };
 pub use fsrs::{FsrsCardRecord, FsrsReviewOutcome};
 pub use leaderboard::{LeaderboardRowRecord, SessionXpClaimResult};
@@ -433,6 +434,11 @@ pub fn lookup_english_word(word: String) -> Option<WordLookupRecord> {
     foundation::lookup_english_word(&word)
 }
 
+#[uniffi::export]
+pub fn list_beginner_daily_plan() -> Vec<DailyStepRecord> {
+    foundation::builtin_beginner_daily_plan()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -440,7 +446,7 @@ mod tests {
     #[test]
     fn diagnostics_report_version_and_target() {
         let diag = core_diagnostics();
-        assert_eq!(diag.crate_version, "1.0.0");
+        assert_eq!(diag.crate_version, "2.0.0");
         assert!(!diag.target_arch.is_empty());
         assert!(!diag.target_os.is_empty());
     }

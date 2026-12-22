@@ -65,6 +65,7 @@ import com.ieltsmastery.app.ui.glass.GlassTierResolver
 import com.ieltsmastery.app.ui.glass.liquidGlassBackdrop
 import kotlinx.coroutines.launch
 import uniffi.ielts_core.BilingualReadingRecord
+import uniffi.ielts_core.DailyStepRecord
 import uniffi.ielts_core.DashboardStats
 import uniffi.ielts_core.FoundationSummaryRecord
 import uniffi.ielts_core.FsrsCardRecord
@@ -116,6 +117,8 @@ fun IeltsAppShell(
     var showPlacementTest by remember { mutableStateOf(false) }
     var showFoundationHub by remember { mutableStateOf(false) }
     var showIpaStudio by remember { mutableStateOf(false) }
+    var ipaInitialQuizMode by remember { mutableStateOf(false) }
+    var ipaInitialCategory by remember { mutableStateOf("monophthong") }
     var activeGrammarLesson by remember { mutableStateOf<GrammarLessonRecord?>(null) }
     var activeVocabTopic by remember { mutableStateOf<VocabTopicRecord?>(null) }
     var activeBilingualStory by remember { mutableStateOf<BilingualReadingRecord?>(null) }
@@ -133,6 +136,7 @@ fun IeltsAppShell(
     var grammarLessons by remember { mutableStateOf<List<GrammarLessonRecord>>(emptyList()) }
     var vocabTopics by remember { mutableStateOf<List<VocabTopicRecord>>(emptyList()) }
     var bilingualReadings by remember { mutableStateOf<List<BilingualReadingRecord>>(emptyList()) }
+    var dailyPlan by remember { mutableStateOf<List<DailyStepRecord>>(emptyList()) }
     var installedPacks by remember { mutableStateOf<List<InstalledPackRecord>>(emptyList()) }
     var practiceItems by remember { mutableStateOf<List<PracticeItemSummary>>(emptyList()) }
     var listeningSessions by remember { mutableStateOf<List<ListeningSessionRecord>>(emptyList()) }
@@ -178,6 +182,7 @@ fun IeltsAppShell(
             grammarLessons = repository.getGrammarLessons()
             vocabTopics = repository.getVocabTopics()
             bilingualReadings = repository.getBilingualReadings()
+            dailyPlan = repository.getBeginnerDailyPlan()
             installedPacks = repository.listInstalledPacks()
             practiceItems = repository.listPracticeItems()
             listeningSessions = repository.getListeningSessions()
@@ -246,6 +251,48 @@ fun IeltsAppShell(
                 }
                 WorkInfo.State.BLOCKED -> Unit
             }
+        }
+    }
+
+    fun launchDailyStep(step: DailyStepRecord) {
+        when (step.actionType) {
+            "ipa_mono" -> {
+                ipaInitialQuizMode = false
+                ipaInitialCategory = "monophthong"
+                showIpaStudio = true
+            }
+            "ipa_diph" -> {
+                ipaInitialQuizMode = false
+                ipaInitialCategory = "diphthong"
+                showIpaStudio = true
+            }
+            "ipa_cons" -> {
+                ipaInitialQuizMode = false
+                ipaInitialCategory = "consonant"
+                showIpaStudio = true
+            }
+            "ipa_quiz" -> {
+                ipaInitialQuizMode = true
+                ipaInitialCategory = "monophthong"
+                showIpaStudio = true
+            }
+            "grammar" -> {
+                activeGrammarLesson = grammarLessons.firstOrNull { it.lessonId == step.targetId }
+                    ?: grammarLessons.firstOrNull()
+            }
+            "vocab" -> {
+                activeVocabTopic = vocabTopics.firstOrNull { it.topicId == step.targetId }
+                    ?: vocabTopics.firstOrNull()
+            }
+            "bilingual_read" -> {
+                activeBilingualStory = bilingualReadings.firstOrNull { it.storyId == step.targetId }
+                    ?: bilingualReadings.firstOrNull()
+            }
+            "listening_beginner" -> {
+                activeListeningSession = listeningSessions.firstOrNull { it.itemId == step.targetId }
+                    ?: listeningSessions.firstOrNull()
+            }
+            else -> showFoundationHub = true
         }
     }
 
@@ -337,6 +384,8 @@ fun IeltsAppShell(
             minimalPairs = minimalPairs,
             completedIds = foundationSummary?.completedLessonIds?.toSet().orEmpty(),
             darkTheme = darkTheme,
+            initialQuizMode = ipaInitialQuizMode,
+            initialCategory = ipaInitialCategory,
             onMarkSoundMastered = { soundId ->
                 scope.launch {
                     runCatching { repository.completeFoundationLesson(soundId, "ipa", 100) }
@@ -433,7 +482,11 @@ fun IeltsAppShell(
             vocabTopics = vocabTopics,
             bilingualReadings = bilingualReadings,
             darkTheme = darkTheme,
-            onOpenIpaStudio = { showIpaStudio = true },
+            onOpenIpaStudio = {
+                ipaInitialQuizMode = false
+                ipaInitialCategory = "monophthong"
+                showIpaStudio = true
+            },
             onOpenGrammarLesson = { lesson -> activeGrammarLesson = lesson },
             onOpenVocabTopic = { topic -> activeVocabTopic = topic },
             onOpenBilingualReading = { story -> activeBilingualStory = story },
@@ -505,7 +558,22 @@ fun IeltsAppShell(
             session = openListening,
             tier = activeTier,
             darkTheme = darkTheme,
-            onExit = { activeListeningSession = null },
+            onCompleted = {
+                if (openListening.itemId == "list-s0-beginner-cafe-uk-us") {
+                    scope.launch {
+                        runCatching {
+                            repository.completeFoundationLesson(openListening.itemId, "listening_beginner", 100)
+                        }.onSuccess {
+                            foundationSummary = it
+                            reloadLocalState()
+                        }
+                    }
+                }
+            },
+            onExit = {
+                activeListeningSession = null
+                scope.launch { reloadLocalState() }
+            },
         )
         return
     }
@@ -604,13 +672,20 @@ fun IeltsAppShell(
                     profile = profile,
                     stats = stats,
                     foundationSummary = foundationSummary,
+                    dailyPlan = dailyPlan,
                     darkTheme = darkTheme,
-                    onOpenFoundation = { showFoundationHub = true },
-                    onContinueRoadmap = {
-                        selectedTab = AppTab.ROADMAP
-                        scope.launch { scrollState.animateScrollTo(0) }
+                    onStartDailyStep = { step -> launchDailyStep(step) },
+                    onResetToBeginnerDay1 = {
+                        scope.launch {
+                            val target = (profile?.targetBand ?: 6.5).coerceAtLeast(5.5)
+                            runCatching { repository.updateGoal(2.0, target, "Light 30p") }
+                                .onSuccess {
+                                    profile = it
+                                    reloadLocalState()
+                                }
+                        }
                     },
-                    onOpenFsrsReview = {
+                    onOpenReview = {
                         selectedPracticeSection = PracticeSection.VOCAB_FSRS
                         selectedTab = AppTab.PRACTICE
                         scope.launch { scrollState.animateScrollTo(0) }

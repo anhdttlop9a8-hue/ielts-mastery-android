@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import uniffi.ielts_core.BandCalculationResult
 import uniffi.ielts_core.BilingualReadingRecord
 import uniffi.ielts_core.CoreDiagnostics
+import uniffi.ielts_core.DailyStepRecord
 import uniffi.ielts_core.DashboardStats
 import uniffi.ielts_core.FoundationSummaryRecord
 import uniffi.ielts_core.FsrsCardRecord
@@ -39,6 +40,7 @@ import uniffi.ielts_core.WritingPromptRecord
 import uniffi.ielts_core.calculateOverallBand
 import uniffi.ielts_core.checkUpdateManifest
 import uniffi.ielts_core.coreDiagnostics
+import uniffi.ielts_core.listBeginnerDailyPlan
 import uniffi.ielts_core.listBilingualReadings
 import uniffi.ielts_core.listGrammarLessons
 import uniffi.ielts_core.listIpaSounds
@@ -224,6 +226,10 @@ class CoreRepository(context: Context) {
 
     suspend fun lookupWord(word: String): WordLookupRecord? = withContext(Dispatchers.IO) {
         lookupEnglishWord(word)
+    }
+
+    suspend fun getBeginnerDailyPlan(): List<DailyStepRecord> = withContext(Dispatchers.IO) {
+        listBeginnerDailyPlan()
     }
 
     suspend fun computeBand(

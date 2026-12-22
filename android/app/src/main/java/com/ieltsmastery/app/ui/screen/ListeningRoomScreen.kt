@@ -69,6 +69,7 @@ fun ListeningRoomScreen(
     session: ListeningSessionRecord,
     tier: GlassTier,
     darkTheme: Boolean,
+    onCompleted: (() -> Unit)? = null,
     onExit: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -370,7 +371,10 @@ fun ListeningRoomScreen(
                         }
 
                         Button(
-                            onClick = { checkedQuestions = true },
+                            onClick = {
+                                checkedQuestions = true
+                                onCompleted?.invoke()
+                            },
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
@@ -617,9 +621,14 @@ fun ListeningRoomScreen(
                     Text(if (isPlaying) " Dừng" else " Phát")
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     speeds.forEach { spd ->
                         val active = kotlin.math.abs(speed - spd) < 0.01f
+                        val spdLabel = if (spd == 1.0f || spd == 1.5f) {
+                            String.format(Locale.US, "%.1fx", spd)
+                        } else {
+                            String.format(Locale.US, "%.2fx", spd)
+                        }
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
@@ -635,12 +644,14 @@ fun ListeningRoomScreen(
                                     speed = spd
                                     player.setPlaybackSpeed(spd)
                                 }
-                                .padding(horizontal = 9.dp, vertical = 7.dp),
+                                .padding(horizontal = 8.dp, vertical = 7.dp),
                         ) {
                             Text(
-                                text = "${spd}x",
-                                style = MaterialTheme.typography.labelMedium,
+                                text = spdLabel,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = if (active) Color.White else MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     }

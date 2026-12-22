@@ -64,6 +64,8 @@ fun IpaStudioScreen(
     minimalPairs: List<MinimalPairRecord>,
     completedIds: Set<String>,
     darkTheme: Boolean,
+    initialQuizMode: Boolean = false,
+    initialCategory: String = "monophthong",
     onMarkSoundMastered: (String) -> Unit,
     onCompleteMinimalPairs: (Int) -> Unit,
     onExit: () -> Unit,
@@ -89,8 +91,10 @@ fun IpaStudioScreen(
         )
     }
 
-    var activeTab by remember { mutableStateOf(IpaStudioTab.CHART) }
-    var selectedCategory by remember { mutableStateOf("monophthong") }
+    var activeTab by remember(initialQuizMode) {
+        mutableStateOf(if (initialQuizMode) IpaStudioTab.QUIZ else IpaStudioTab.CHART)
+    }
+    var selectedCategory by remember(initialCategory) { mutableStateOf(initialCategory) }
     val filteredSounds = remember(sounds, selectedCategory) {
         sounds.filter { it.category == selectedCategory }
     }

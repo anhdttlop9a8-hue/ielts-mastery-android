@@ -1,4 +1,5 @@
 pub mod bilingual_reading;
+pub mod daily_plan;
 pub mod dictionary;
 pub mod grammar;
 pub mod ipa;
@@ -7,6 +8,7 @@ pub mod vocab;
 pub use bilingual_reading::{
     builtin_bilingual_readings, BilingualReadingRecord, BilingualSentenceRecord,
 };
+pub use daily_plan::{builtin_beginner_daily_plan, DailyStepRecord};
 pub use dictionary::{lookup_english_word, WordLookupRecord};
 pub use grammar::{
     builtin_grammar_lessons, GrammarExampleRecord, GrammarExerciseRecord, GrammarLessonRecord,

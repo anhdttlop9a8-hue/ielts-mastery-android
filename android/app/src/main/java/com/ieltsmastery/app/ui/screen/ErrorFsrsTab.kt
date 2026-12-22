@@ -13,13 +13,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,8 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import com.ieltsmastery.app.audio.EnglishSpeechPlayer
 import com.ieltsmastery.app.ui.theme.AcademicPalette
 import uniffi.ielts_core.DashboardStats
 import uniffi.ielts_core.FsrsCardRecord
@@ -48,28 +56,45 @@ fun ErrorFsrsTab(
     onReviewCard: (String, Int, (FsrsReviewOutcome) -> Unit) -> Unit,
     onJumpToRoadmap: () -> Unit,
 ) {
+    val context = LocalContext.current
     val view = LocalView.current
-    val dividerColor = if (darkTheme) AcademicPalette.GlassDividerDark else AcademicPalette.GlassDividerLight
+    val borderColor = AcademicPalette.border(darkTheme)
+
+    val speechPlayer = remember { EnglishSpeechPlayer(context) }
+    DisposableEffect(speechPlayer) {
+        onDispose { speechPlayer.release() }
+    }
+
     val currentCard = dueCards.firstOrNull()
     var isFlipped by remember(currentCard?.cardId) { mutableStateOf(false) }
     var lastOutcomeText by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        // 1. Live FSRS-5 Spaced Repetition Review Deck
+        // 1. Friendly Spaced Repetition Review Deck (Zero technical FSRS jargon!)
         Text(
-            text = "ÔN TẬP FSRS-5 HÔM NAY (${stats?.dueFsrsCount ?: dueCards.size} THẺ ĐẾN HẠN)",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
+            text = "Ôn lại để nhớ lâu (${stats?.dueFsrsCount ?: dueCards.size} thẻ cần ôn)",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
         )
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Chạm vào thẻ để xem nghĩa và ví dụ, sau đó tự đánh giá mức độ nhớ của bạn",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
 
         if (currentCard != null) {
+            val spokenWord = currentCard.termOrPattern
+                .substringBefore('[')
+                .substringBefore('—')
+                .trim()
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(22.dp))
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(18.dp))
+                    .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(22.dp))
                     .clickable {
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         isFlipped = !isFlipped
@@ -80,24 +105,30 @@ fun ErrorFsrsTab(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = if (isFlipped) "NGỮ CẢNH & LỊCH FSRS-5" else "CHẠM ĐỂ LẬT THẺ",
+                            text = if (isFlipped) "Nghĩa & ví dụ sử dụng" else "Chạm vào thẻ để xem đáp án",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
-                        val statLine = String.format(
-                            Locale.US,
-                            "S=%.1fd · D=%.1f · R%d",
-                            currentCard.stability,
-                            currentCard.difficulty,
-                            currentCard.reps,
-                        )
-                        Text(
-                            text = statLine,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (spokenWord.isNotBlank() && !spokenWord.startsWith("[")) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(AcademicPalette.emeraldTint(darkTheme))
+                                    .clickable { speechPlayer.speak(spokenWord, "en-GB", 0.92f) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                    contentDescription = "Nghe từ",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
@@ -108,7 +139,7 @@ fun ErrorFsrsTab(
 
                     if (isFlipped) {
                         Spacer(modifier = Modifier.height(12.dp))
-                        HorizontalDivider(color = dividerColor)
+                        HorizontalDivider(color = borderColor)
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = currentCard.contextSentence,
@@ -116,29 +147,35 @@ fun ErrorFsrsTab(
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = "Bạn nhớ thẻ này mức nào?",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            FsrsRatingPill("Again", AcademicPalette.Wrong, Modifier.weight(1f)) {
+                            ReviewRatingPill("Quên rồi", AcademicPalette.Wrong, Modifier.weight(1f)) {
                                 triggerReview(view, currentCard.cardId, 1, onReviewCard) { out ->
                                     lastOutcomeText = formatOutcome(out)
                                     isFlipped = false
                                 }
                             }
-                            FsrsRatingPill("Hard", AcademicPalette.OxfordNavy, Modifier.weight(1f)) {
+                            ReviewRatingPill("Hơi khó", AcademicPalette.WarmAmber, Modifier.weight(1f)) {
                                 triggerReview(view, currentCard.cardId, 2, onReviewCard) { out ->
                                     lastOutcomeText = formatOutcome(out)
                                     isFlipped = false
                                 }
                             }
-                            FsrsRatingPill("Good", MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
+                            ReviewRatingPill("Nhớ ổn", MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
                                 triggerReview(view, currentCard.cardId, 3, onReviewCard) { out ->
                                     lastOutcomeText = formatOutcome(out)
                                     isFlipped = false
                                 }
                             }
-                            FsrsRatingPill("Easy", AcademicPalette.Correct, Modifier.weight(1f)) {
+                            ReviewRatingPill("Rất dễ", AcademicPalette.Correct, Modifier.weight(1f)) {
                                 triggerReview(view, currentCard.cardId, 4, onReviewCard) { out ->
                                     lastOutcomeText = formatOutcome(out)
                                     isFlipped = false
@@ -152,17 +189,18 @@ fun ErrorFsrsTab(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, dividerColor, RoundedCornerShape(16.dp))
-                    .padding(16.dp),
+                    .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+                    .padding(18.dp),
             ) {
                 Column {
                     Text(
                         text = if ((stats?.fsrsCardCount ?: 0) > 0) {
-                            "Tuyệt vời! Bạn đã hoàn thành toàn bộ thẻ FSRS-5 đến hạn hôm nay."
+                            "Tuyệt vời! Bạn đã ôn xong toàn bộ từ cần nhớ hôm nay."
                         } else {
-                            "Chưa có thẻ FSRS nào. Hãy tải Content Pack hoặc chạm từ mới khi đọc bài."
+                            "Chưa có từ vựng nào trong sổ. Hãy học Ngày 3 ở màn Hôm nay " +
+                                "hoặc chạm vào từ mới khi đọc bài để lưu lại nhé."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onBackground,
@@ -171,13 +209,13 @@ fun ErrorFsrsTab(
                         Spacer(modifier = Modifier.height(10.dp))
                         Button(
                             onClick = onJumpToRoadmap,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = Color.White,
                             ),
                         ) {
-                            Text("Tải Content Pack ngay")
+                            Text("Xem lộ trình học")
                         }
                     }
                 }
@@ -195,32 +233,32 @@ fun ErrorFsrsTab(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 2. Live SQLite Counters
+        // 2. Clean 2-Card Overview Strip
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             StatTile(
-                title = "Tổng thẻ FSRS",
+                title = "Tổng số thẻ",
                 value = "${stats?.fsrsCardCount ?: 0}",
-                subtitle = "Đến hạn: ${stats?.dueFsrsCount ?: 0}",
-                borderColor = dividerColor,
+                subtitle = "Cần ôn: ${stats?.dueFsrsCount ?: 0}",
+                borderColor = borderColor,
                 modifier = Modifier.weight(1f),
             )
             StatTile(
-                title = "Smart Error Log",
+                title = "Sổ lỗi sai",
                 value = "${stats?.mistakeLogCount ?: 0}",
-                subtitle = "Tự bơm vào FSRS",
-                borderColor = dividerColor,
+                subtitle = "Tự động lưu lại",
+                borderColor = borderColor,
                 modifier = Modifier.weight(1f),
             )
         }
 
         Spacer(modifier = Modifier.height(18.dp))
         Text(
-            text = "SMART ERROR LOG (${mistakes.size})",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
+            text = "Các câu bạn từng làm sai (${mistakes.size})",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
         )
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -228,14 +266,14 @@ fun ErrorFsrsTab(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, dividerColor, RoundedCornerShape(14.dp))
-                    .padding(14.dp),
+                    .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                    .padding(16.dp),
             ) {
                 Text(
-                    text = "Chưa ghi nhận lỗi sai nào. Khi làm bài Reading ở tab 4 kỹ năng, " +
-                        "mọi câu sai sẽ tự phân loại lỗi và bơm vào FSRS-5.",
+                    text = "Chưa có lỗi sai nào được ghi lại. Khi làm bài đọc, " +
+                        "những câu bạn trả lời chưa đúng sẽ tự động lưu ở đây để ôn lại.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -245,11 +283,11 @@ fun ErrorFsrsTab(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 8.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .padding(bottom = 10.dp)
+                        .clip(RoundedCornerShape(18.dp))
                         .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, dividerColor, RoundedCornerShape(14.dp))
-                        .padding(12.dp),
+                        .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                        .padding(14.dp),
                 ) {
                     Column {
                         Text(
@@ -257,18 +295,18 @@ fun ErrorFsrsTab(
                             style = MaterialTheme.typography.labelMedium,
                             color = AcademicPalette.Wrong,
                         )
-                        Spacer(modifier = Modifier.height(3.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Bạn điền: ${m.userAnswer}  →  Đáp án: ${m.correction}",
+                            text = "Bạn chọn: ${m.userAnswer}  →  Đáp án đúng: ${m.correction}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         if (m.linkedFsrsId != null) {
                             Text(
-                                text = "Đã gắn lịch ôn FSRS-5 (${m.linkedFsrsId})",
-                                style = MaterialTheme.typography.labelMedium,
+                                text = "Đã thêm vào lịch ôn lại tự động",
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 2.dp),
+                                modifier = Modifier.padding(top = 4.dp),
                             )
                         }
                     }
@@ -296,16 +334,15 @@ private fun triggerReview(
 
 private fun formatOutcome(out: FsrsReviewOutcome): String {
     val nextText = if (out.nextIntervalDays <= 0.0) {
-        "ôn lại sau 15 phút"
+        "nhắc bạn ôn lại sau 15 phút"
     } else {
-        "hẹn ôn lại sau ${out.nextIntervalDays.toInt()} ngày"
+        "hẹn nhắc ôn lại sau ${out.nextIntervalDays.toInt()} ngày"
     }
-    val sText = String.format(Locale.US, "%.1f", out.card.stability)
-    return "FSRS-5 đã cập nhật: $nextText (Stability=${sText}d, R=${out.retrievabilityPct}%)"
+    return "Đã lưu! Ứng dụng sẽ $nextText."
 }
 
 @Composable
-private fun FsrsRatingPill(
+private fun ReviewRatingPill(
     label: String,
     color: Color,
     modifier: Modifier = Modifier,
@@ -313,16 +350,18 @@ private fun FsrsRatingPill(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(color)
             .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 10.dp, horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = Color.White,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -337,9 +376,9 @@ private fun StatTile(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(18.dp))
             .padding(14.dp),
     ) {
         Text(
@@ -354,7 +393,7 @@ private fun StatTile(
         )
         Text(
             text = subtitle,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary,
         )
     }
