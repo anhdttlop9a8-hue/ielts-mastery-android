@@ -1,12 +1,20 @@
+pub mod bilingual_reading;
+pub mod dictionary;
 pub mod grammar;
 pub mod ipa;
 pub mod vocab;
 
+pub use bilingual_reading::{
+    builtin_bilingual_readings, BilingualReadingRecord, BilingualSentenceRecord,
+};
+pub use dictionary::{lookup_english_word, WordLookupRecord};
 pub use grammar::{
     builtin_grammar_lessons, GrammarExampleRecord, GrammarExerciseRecord, GrammarLessonRecord,
     GrammarMistakePair,
 };
-pub use ipa::{builtin_ipa_sounds, builtin_minimal_pairs, IpaExampleWord, IpaSoundRecord, MinimalPairRecord};
+pub use ipa::{
+    builtin_ipa_sounds, builtin_minimal_pairs, IpaExampleWord, IpaSoundRecord, MinimalPairRecord,
+};
 pub use vocab::{builtin_vocab_topics, VocabTopicRecord, VocabWordRecord};
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]

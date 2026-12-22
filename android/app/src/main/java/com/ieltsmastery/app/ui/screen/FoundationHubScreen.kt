@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.ieltsmastery.app.ui.theme.AcademicPalette
+import uniffi.ielts_core.BilingualReadingRecord
 import uniffi.ielts_core.FoundationSummaryRecord
 import uniffi.ielts_core.GrammarLessonRecord
 import uniffi.ielts_core.VocabTopicRecord
@@ -47,10 +48,12 @@ fun FoundationHubScreen(
     summary: FoundationSummaryRecord?,
     grammarLessons: List<GrammarLessonRecord>,
     vocabTopics: List<VocabTopicRecord>,
+    bilingualReadings: List<BilingualReadingRecord>,
     darkTheme: Boolean,
     onOpenIpaStudio: () -> Unit,
     onOpenGrammarLesson: (GrammarLessonRecord) -> Unit,
     onOpenVocabTopic: (VocabTopicRecord) -> Unit,
+    onOpenBilingualReading: (BilingualReadingRecord) -> Unit,
     onExit: () -> Unit,
 ) {
     val view = LocalView.current
@@ -288,6 +291,39 @@ fun FoundationHubScreen(
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         onOpenVocabTopic(topic)
+                    },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Pillar 4: Bilingual Beginner Readings (0.0 -> 4.5 bridge)
+            Text(
+                text = "4. Đọc vỡ lòng song ngữ (Cầu nối Pre-IELTS)",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Bật/tắt dịch tiếng Việt từng câu, bấm loa nghe phát âm và chạm từ để tra nghĩa ngay",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            bilingualReadings.forEachIndexed { idx, story ->
+                val isDone = story.storyId in completedSet
+                LessonListRow(
+                    indexLabel = "${idx + 1}",
+                    isDone = isDone,
+                    badge = "${story.levelTag} · ${story.questions.size} câu hỏi",
+                    title = story.titleEn,
+                    subtitle = story.titleVi,
+                    borderColor = borderColor,
+                    darkTheme = darkTheme,
+                    onClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onOpenBilingualReading(story)
                     },
                 )
             }

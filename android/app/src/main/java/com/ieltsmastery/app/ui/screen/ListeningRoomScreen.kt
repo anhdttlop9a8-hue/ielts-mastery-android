@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,7 +27,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -58,9 +59,9 @@ import uniffi.ielts_core.gradeDictationSegment
 import java.util.Locale
 
 private enum class ListeningMode(val label: String) {
-    TRANSCRIPT("Transcript đồng bộ"),
-    DICTATION("Dictation"),
-    SHADOWING("Shadowing"),
+    TRANSCRIPT("Hội thoại"),
+    DICTATION("Chép chính tả"),
+    SHADOWING("Nhại giọng"),
 }
 
 @Composable
@@ -72,7 +73,7 @@ fun ListeningRoomScreen(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    val dividerColor = if (darkTheme) AcademicPalette.GlassDividerDark else AcademicPalette.GlassDividerLight
+    val borderColor = AcademicPalette.border(darkTheme)
 
     val player = remember { MultiAccentListeningPlayer(context) }
     DisposableEffect(Unit) {
@@ -84,13 +85,13 @@ fun ListeningRoomScreen(
 
     val isPlaying by player.isPlaying.collectAsState()
     val activeIdx by player.activeSegmentIndex.collectAsState()
-    val engineLabel by player.engineLabel.collectAsState()
 
     var mode by remember { mutableStateOf(ListeningMode.TRANSCRIPT) }
     var speed by remember { mutableFloatStateOf(1.0f) }
     var dictationInput by remember(activeIdx) { mutableStateOf("") }
     var dictationResult by remember(activeIdx) { mutableStateOf<DictationGradeResult?>(null) }
-    var showDistractorBadges by remember { mutableStateOf(false) }
+    var showVietnamese by remember(session.itemId) { mutableStateOf(session.bandLevel < 4.5) }
+    var showDistractorBadges by remember(session.itemId) { mutableStateOf(false) }
 
     val answers = remember(session.itemId) { mutableStateMapOf<String, String>() }
     var checkedQuestions by remember(session.itemId) { mutableStateOf(false) }
@@ -112,58 +113,56 @@ fun ListeningRoomScreen(
                 .fillMaxSize()
                 .statusBarsPadding(),
         ) {
-            // Focus Top Bar
+            // Clean v2.0 Focus Top Bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f),
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+                        .clickable {
+                            player.stop()
+                            onExit()
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    IconButton(onClick = {
-                        player.stop()
-                        onExit()
-                    }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Thoát Listening",
-                            tint = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = "LISTENING · ${session.accentMix}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = engineLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Quay lại",
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    val bandLabel = String.format(Locale.US, "Band %.1f", session.bandLevel)
+                    Text(
+                        text = "$bandLabel · ${session.accentMix}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = session.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
                 }
             }
-            HorizontalDivider(color = dividerColor)
+            HorizontalDivider(color = borderColor)
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scroll)
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
             ) {
-                Text(
-                    text = session.title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Mode Switcher: Transcript | Dictation | Shadowing
+                // Crisp 3-Tab Mode Switcher (Never truncates!)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -173,7 +172,7 @@ fun ListeningRoomScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(
                                     if (active) {
                                         MaterialTheme.colorScheme.primary
@@ -183,14 +182,14 @@ fun ListeningRoomScreen(
                                 )
                                 .border(
                                     1.dp,
-                                    if (active) MaterialTheme.colorScheme.primary else dividerColor,
-                                    RoundedCornerShape(10.dp),
+                                    if (active) MaterialTheme.colorScheme.primary else borderColor,
+                                    RoundedCornerShape(12.dp),
                                 )
                                 .clickable {
                                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                     mode = m
                                 }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                .padding(vertical = 10.dp, horizontal = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -208,24 +207,39 @@ fun ListeningRoomScreen(
 
                 when (mode) {
                     ListeningMode.TRANSCRIPT -> {
+                        // Clean 2-pill toggle row (zero awkward wrapping!)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(
-                                text = "Chạm câu bất kỳ để nhảy đúng giây:",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            OutlinedButton(
-                                onClick = { showDistractorBadges = !showDistractorBadges },
-                                shape = RoundedCornerShape(10.dp),
+                            ToggleChip(
+                                label = if (showVietnamese) "Đang hiện dịch Việt" else "Hiện dịch Việt",
+                                active = showVietnamese,
+                                borderColor = borderColor,
+                                darkTheme = darkTheme,
+                                modifier = Modifier.weight(1f),
                             ) {
-                                Text(if (showDistractorBadges) "Ẩn bẫy" else "Hiện bẫy IELTS")
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                showVietnamese = !showVietnamese
+                            }
+                            ToggleChip(
+                                label = if (showDistractorBadges) "Đang hiện bẫy" else "Hiện bẫy IELTS",
+                                active = showDistractorBadges,
+                                borderColor = borderColor,
+                                darkTheme = darkTheme,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                showDistractorBadges = !showDistractorBadges
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Chạm vào câu bất kỳ để nghe phát âm đúng câu đó",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
 
                         session.segments.forEachIndexed { idx, seg ->
                             val isCurrent = idx == activeIdx
@@ -233,25 +247,25 @@ fun ListeningRoomScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 8.dp)
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .padding(bottom = 10.dp)
+                                    .clip(RoundedCornerShape(18.dp))
                                     .background(
                                         if (isCurrent) {
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                            AcademicPalette.emeraldTint(darkTheme)
                                         } else {
                                             MaterialTheme.colorScheme.surface
                                         },
                                     )
                                     .border(
                                         width = if (isCurrent) 1.5.dp else 1.dp,
-                                        color = if (isCurrent) MaterialTheme.colorScheme.primary else dividerColor,
-                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (isCurrent) MaterialTheme.colorScheme.primary else borderColor,
+                                        shape = RoundedCornerShape(18.dp),
                                     )
                                     .clickable {
                                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                         player.playFromSegment(idx, session.audioUrl.isNotBlank())
                                     }
-                                    .padding(12.dp),
+                                    .padding(14.dp),
                             ) {
                                 Column {
                                     Row(
@@ -259,8 +273,8 @@ fun ListeningRoomScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                     ) {
                                         Text(
-                                            text = "${seg.speaker} · ${seg.accent}",
-                                            style = MaterialTheme.typography.labelMedium,
+                                            text = seg.speaker,
+                                            style = MaterialTheme.typography.labelLarge,
                                             color = MaterialTheme.colorScheme.primary,
                                         )
                                         Text(
@@ -275,12 +289,20 @@ fun ListeningRoomScreen(
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = MaterialTheme.colorScheme.onBackground,
                                     )
-                                    if (showDistractorBadges && seg.isDistractor) {
+                                    if (showVietnamese && seg.translationVi.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(6.dp))
                                         Text(
-                                            text = "BẪY NHIỄU IELTS (Distractor): ${seg.keyCue}",
+                                            text = seg.translationVi,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    if (showDistractorBadges && seg.isDistractor) {
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = "Bẫy nhiễu IELTS: ${seg.keyCue}",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = AcademicPalette.Wrong,
-                                            modifier = Modifier.padding(top = 4.dp),
                                         )
                                     }
                                 }
@@ -288,14 +310,14 @@ fun ListeningRoomScreen(
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
-                        HorizontalDivider(color = dividerColor)
-                        Spacer(modifier = Modifier.height(12.dp))
+                        HorizontalDivider(color = borderColor)
+                        Spacer(modifier = Modifier.height(14.dp))
                         Text(
-                            text = "CÂU HỎI NGHE HIỂU (${session.questions.size})",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            text = "Câu hỏi nghe hiểu (${session.questions.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
                         session.questions.forEachIndexed { qIdx, q ->
                             val ans = answers[q.questionId].orEmpty()
@@ -305,30 +327,31 @@ fun ListeningRoomScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(bottom = 10.dp)
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape(18.dp))
                                     .background(MaterialTheme.colorScheme.surface)
                                     .border(
                                         1.dp,
                                         when {
-                                            !checkedQuestions -> dividerColor
+                                            !checkedQuestions -> borderColor
                                             correct -> AcademicPalette.Correct
                                             else -> AcademicPalette.Wrong
                                         },
-                                        RoundedCornerShape(14.dp),
+                                        RoundedCornerShape(18.dp),
                                     )
-                                    .padding(12.dp),
+                                    .padding(14.dp),
                             ) {
                                 Text(
-                                    text = "Q${qIdx + 1}. ${q.prompt}",
+                                    text = "Câu ${qIdx + 1}. ${q.prompt}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onBackground,
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(8.dp))
                                 OutlinedTextField(
                                     value = ans,
                                     onValueChange = { answers[q.questionId] = it },
                                     singleLine = true,
-                                    label = { Text("Đáp án của bạn") },
+                                    shape = RoundedCornerShape(12.dp),
+                                    label = { Text("Nhập đáp án của bạn") },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 if (checkedQuestions) {
@@ -348,14 +371,16 @@ fun ListeningRoomScreen(
 
                         Button(
                             onClick = { checkedQuestions = true },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = Color.White,
                             ),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
                         ) {
-                            Text("Kiểm tra đáp án Listening")
+                            Text("Kiểm tra đáp án")
                         }
                     }
 
@@ -365,25 +390,24 @@ fun ListeningRoomScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(RoundedCornerShape(20.dp))
                                     .background(MaterialTheme.colorScheme.surface)
-                                    .border(1.dp, dividerColor, RoundedCornerShape(16.dp))
+                                    .border(1.dp, borderColor, RoundedCornerShape(20.dp))
                                     .padding(16.dp),
                             ) {
                                 Column {
                                     Text(
-                                        text = "CHÉP CHÍNH TẢ · CÂU ${activeIdx + 1}/" +
-                                            "${session.segments.size} (${seg.accent})",
-                                        style = MaterialTheme.typography.labelMedium,
+                                        text = "Chép chính tả · Câu ${activeIdx + 1} / ${session.segments.size}",
+                                        style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.primary,
                                     )
-                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Spacer(modifier = Modifier.height(10.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Button(
                                             onClick = {
                                                 player.playFromSegment(activeIdx, session.audioUrl.isNotBlank())
                                             },
-                                            shape = RoundedCornerShape(10.dp),
+                                            shape = RoundedCornerShape(12.dp),
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = MaterialTheme.colorScheme.primary,
                                                 contentColor = Color.White,
@@ -396,36 +420,39 @@ fun ListeningRoomScreen(
                                                 onClick = {
                                                     player.playFromSegment(activeIdx + 1, session.audioUrl.isNotBlank())
                                                 },
-                                                shape = RoundedCornerShape(10.dp),
+                                                shape = RoundedCornerShape(12.dp),
                                             ) {
                                                 Text("Câu kế tiếp")
                                             }
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Spacer(modifier = Modifier.height(12.dp))
                                     OutlinedTextField(
                                         value = dictationInput,
                                         onValueChange = { dictationInput = it },
                                         label = { Text("Gõ lại chính xác câu bạn nghe được") },
                                         minLines = 3,
+                                        shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier.fillMaxWidth(),
                                     )
-                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Spacer(modifier = Modifier.height(12.dp))
                                     Button(
                                         onClick = {
                                             dictationResult = gradeDictationSegment(seg.text, dictationInput)
                                         },
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = MaterialTheme.colorScheme.primary,
                                             contentColor = Color.White,
                                         ),
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp),
                                     ) {
-                                        Text("Chấm chính tả từng từ (Rust LCS)")
+                                        Text("Chấm chính tả từng từ")
                                     }
                                     dictationResult?.let { res ->
-                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Spacer(modifier = Modifier.height(12.dp))
                                         Text(
                                             text = "Độ chính xác: ${res.accuracyPct}% " +
                                                 "(${res.matchedWords}/${res.totalWords} từ)",
@@ -461,31 +488,38 @@ fun ListeningRoomScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(RoundedCornerShape(20.dp))
                                     .background(MaterialTheme.colorScheme.surface)
-                                    .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
-                                    .padding(16.dp),
+                                    .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(20.dp))
+                                    .padding(18.dp),
                             ) {
                                 Column {
                                     Text(
-                                        text = "SHADOWING LOOP · ${seg.speaker} (${seg.accent})",
-                                        style = MaterialTheme.typography.labelMedium,
+                                        text = "Nhại giọng lặp tự động · ${seg.speaker}",
+                                        style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.primary,
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = "Chế độ lặp tự động từng câu giúp bạn nhại ngữ điệu " +
-                                            "và nối âm ngay theo giọng chuẩn.",
-                                        style = MaterialTheme.typography.labelMedium,
+                                        text = "Nghe và đọc đuổi theo đúng ngữ điệu, nối âm và nhịp ngắt của câu mẫu.",
+                                        style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Spacer(modifier = Modifier.height(14.dp))
                                     Text(
                                         text = seg.text,
-                                        style = MaterialTheme.typography.headlineSmall,
+                                        style = MaterialTheme.typography.titleLarge,
                                         color = MaterialTheme.colorScheme.onBackground,
                                     )
-                                    Spacer(modifier = Modifier.height(14.dp))
+                                    if (seg.translationVi.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = seg.translationVi,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(16.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Button(
                                             onClick = {
@@ -495,21 +529,21 @@ fun ListeningRoomScreen(
                                                     player.playFromSegment(activeIdx, session.audioUrl.isNotBlank())
                                                 }
                                             },
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(14.dp),
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = MaterialTheme.colorScheme.primary,
                                                 contentColor = Color.White,
                                             ),
                                             modifier = Modifier.weight(1f),
                                         ) {
-                                            Text(if (isPlaying) "Dừng lặp" else "Bắt đầu lặp Shadowing")
+                                            Text(if (isPlaying) "Dừng lặp" else "Bắt đầu lặp")
                                         }
                                         OutlinedButton(
                                             onClick = {
                                                 val next = (activeIdx + 1) % session.segments.size
                                                 player.playFromSegment(next, session.audioUrl.isNotBlank())
                                             },
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(14.dp),
                                         ) {
                                             Text("Câu sau")
                                         }
@@ -520,15 +554,33 @@ fun ListeningRoomScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(140.dp))
+                // Generous clearance so bottom mini-player never overlaps content
+                Spacer(modifier = Modifier.height(160.dp))
             }
         }
 
-        // Layer 1: Floating Liquid Glass Mini Audio Player
+        // Bottom atmospheric fade behind mini-player
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(110.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.0f),
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.88f),
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.98f),
+                        ),
+                    ),
+                ),
+        )
+
+        // Floating Liquid Glass Mini Audio Player
         LiquidGlassSurface(
             tier = tier,
             darkTheme = darkTheme,
-            cornerRadius = 24.dp,
+            cornerRadius = 26.dp,
             usesBackdropShader = false,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -552,7 +604,7 @@ fun ListeningRoomScreen(
                             player.playFromSegment(activeIdx, session.audioUrl.isNotBlank())
                         }
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = Color.White,
@@ -570,12 +622,12 @@ fun ListeningRoomScreen(
                         val active = kotlin.math.abs(speed - spd) < 0.01f
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(
                                     if (active) {
                                         MaterialTheme.colorScheme.primary
                                     } else {
-                                        MaterialTheme.colorScheme.surface
+                                        AcademicPalette.subtleSurface(darkTheme)
                                     },
                                 )
                                 .clickable {
@@ -583,7 +635,7 @@ fun ListeningRoomScreen(
                                     speed = spd
                                     player.setPlaybackSpeed(spd)
                                 }
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                .padding(horizontal = 9.dp, vertical = 7.dp),
                         ) {
                             Text(
                                 text = "${spd}x",
@@ -595,5 +647,39 @@ fun ListeningRoomScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ToggleChip(
+    label: String,
+    active: Boolean,
+    borderColor: Color,
+    darkTheme: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (active) AcademicPalette.emeraldTint(darkTheme) else MaterialTheme.colorScheme.surface,
+            )
+            .border(
+                1.dp,
+                if (active) MaterialTheme.colorScheme.primary else borderColor,
+                RoundedCornerShape(12.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp, horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }

@@ -240,19 +240,19 @@ fun WritingRoomScreen(
                         pendingPhotoUri = uri
                         cameraLauncher.launch(uri)
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Rounded.CameraAlt, contentDescription = null)
-                    Text(" Chụp OCR")
+                    Text(" Chụp bài viết")
                 }
                 OutlinedButton(
                     onClick = { galleryLauncher.launch("image/*") },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Rounded.Image, contentDescription = null)
-                    Text(" Ảnh OCR")
+                    Text(" Chọn ảnh")
                 }
             }
 
@@ -336,8 +336,8 @@ fun WritingRoomScreen(
             ) {
                 val label = when {
                     isGrading -> "Đang chấm theo 4 tiêu chí IELTS..."
-                    grader.hasByokKey() -> "Chấm 4 tiêu chí bằng BYOK AI (JSON Verified)"
-                    else -> "Chấm 4 tiêu chí Offline (Rust Analyzer)"
+                    grader.hasByokKey() -> "Chấm 4 tiêu chí bằng AI"
+                    else -> "Chấm 4 tiêu chí miễn phí"
                 }
                 Text(label, style = MaterialTheme.typography.labelLarge)
             }

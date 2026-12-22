@@ -64,6 +64,7 @@ import com.ieltsmastery.app.ui.glass.GlassTier
 import com.ieltsmastery.app.ui.glass.GlassTierResolver
 import com.ieltsmastery.app.ui.glass.liquidGlassBackdrop
 import kotlinx.coroutines.launch
+import uniffi.ielts_core.BilingualReadingRecord
 import uniffi.ielts_core.DashboardStats
 import uniffi.ielts_core.FoundationSummaryRecord
 import uniffi.ielts_core.FsrsCardRecord
@@ -117,6 +118,7 @@ fun IeltsAppShell(
     var showIpaStudio by remember { mutableStateOf(false) }
     var activeGrammarLesson by remember { mutableStateOf<GrammarLessonRecord?>(null) }
     var activeVocabTopic by remember { mutableStateOf<VocabTopicRecord?>(null) }
+    var activeBilingualStory by remember { mutableStateOf<BilingualReadingRecord?>(null) }
     var activeReadingDetail by remember { mutableStateOf<ReadingPassageDetail?>(null) }
     var activeReadingHighlights by remember { mutableStateOf<List<ReadingHighlightRecord>>(emptyList()) }
     var activeListeningSession by remember { mutableStateOf<ListeningSessionRecord?>(null) }
@@ -130,6 +132,7 @@ fun IeltsAppShell(
     var minimalPairs by remember { mutableStateOf<List<MinimalPairRecord>>(emptyList()) }
     var grammarLessons by remember { mutableStateOf<List<GrammarLessonRecord>>(emptyList()) }
     var vocabTopics by remember { mutableStateOf<List<VocabTopicRecord>>(emptyList()) }
+    var bilingualReadings by remember { mutableStateOf<List<BilingualReadingRecord>>(emptyList()) }
     var installedPacks by remember { mutableStateOf<List<InstalledPackRecord>>(emptyList()) }
     var practiceItems by remember { mutableStateOf<List<PracticeItemSummary>>(emptyList()) }
     var listeningSessions by remember { mutableStateOf<List<ListeningSessionRecord>>(emptyList()) }
@@ -174,6 +177,7 @@ fun IeltsAppShell(
             minimalPairs = repository.getMinimalPairs()
             grammarLessons = repository.getGrammarLessons()
             vocabTopics = repository.getVocabTopics()
+            bilingualReadings = repository.getBilingualReadings()
             installedPacks = repository.listInstalledPacks()
             practiceItems = repository.listPracticeItems()
             listeningSessions = repository.getListeningSessions()
@@ -392,15 +396,47 @@ fun IeltsAppShell(
         return
     }
 
+    val openBilingual = activeBilingualStory
+    if (openBilingual != null) {
+        BilingualReadingScreen(
+            story = openBilingual,
+            darkTheme = darkTheme,
+            onSaveVocabToFsrs = { term, sentence, cb ->
+                scope.launch {
+                    runCatching { repository.addVocabToFsrs(term, sentence) }
+                        .onSuccess {
+                            reloadLocalState()
+                            cb("Đã lưu vào sổ ôn tập từ vựng!")
+                        }
+                        .onFailure { cb("Chưa lưu được từ này.") }
+                }
+            },
+            onCompleteStory = { scorePct ->
+                scope.launch {
+                    runCatching {
+                        repository.completeFoundationLesson(openBilingual.storyId, "bilingual_read", scorePct)
+                    }.onSuccess {
+                        foundationSummary = it
+                        reloadLocalState()
+                    }
+                }
+            },
+            onExit = { activeBilingualStory = null },
+        )
+        return
+    }
+
     if (showFoundationHub) {
         FoundationHubScreen(
             summary = foundationSummary,
             grammarLessons = grammarLessons,
             vocabTopics = vocabTopics,
+            bilingualReadings = bilingualReadings,
             darkTheme = darkTheme,
             onOpenIpaStudio = { showIpaStudio = true },
             onOpenGrammarLesson = { lesson -> activeGrammarLesson = lesson },
             onOpenVocabTopic = { topic -> activeVocabTopic = topic },
+            onOpenBilingualReading = { story -> activeBilingualStory = story },
             onExit = {
                 showFoundationHub = false
                 scope.launch { reloadLocalState() }
@@ -632,6 +668,7 @@ fun IeltsAppShell(
                 AppTab.PRACTICE -> PracticeTab(
                     selectedSection = selectedPracticeSection,
                     onSelectSection = { selectedPracticeSection = it },
+                    bilingualReadings = bilingualReadings,
                     practiceItems = practiceItems,
                     listeningSessions = listeningSessions,
                     writingPrompts = writingPrompts,
@@ -641,6 +678,7 @@ fun IeltsAppShell(
                     mistakes = mistakes,
                     installedPacks = installedPacks,
                     darkTheme = darkTheme,
+                    onOpenBilingualReading = { story -> activeBilingualStory = story },
                     onOpenReadingItem = { itemId ->
                         scope.launch {
                             runCatching {

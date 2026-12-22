@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ieltsmastery.app.ui.theme.AcademicPalette
 import uniffi.ielts_core.BandCalculationResult
+import uniffi.ielts_core.BilingualReadingRecord
 import uniffi.ielts_core.CoreDiagnostics
 import uniffi.ielts_core.DashboardStats
 import uniffi.ielts_core.FsrsCardRecord
@@ -65,6 +66,7 @@ enum class PracticeSection(val label: String) {
 fun PracticeTab(
     selectedSection: PracticeSection,
     onSelectSection: (PracticeSection) -> Unit,
+    bilingualReadings: List<BilingualReadingRecord>,
     practiceItems: List<PracticeItemSummary>,
     listeningSessions: List<ListeningSessionRecord>,
     writingPrompts: List<WritingPromptRecord>,
@@ -74,6 +76,7 @@ fun PracticeTab(
     mistakes: List<MistakeLogRecord>,
     installedPacks: List<InstalledPackRecord>,
     darkTheme: Boolean,
+    onOpenBilingualReading: (BilingualReadingRecord) -> Unit,
     onOpenReadingItem: (String) -> Unit,
     onPrintReadingPdf: (String, String) -> Unit,
     onOpenListeningSession: (ListeningSessionRecord) -> Unit,
@@ -161,6 +164,45 @@ fun PracticeTab(
         // 3. Focused Content for Selected Skill Only
         when (selectedSection) {
             PracticeSection.READING -> {
+                if (bilingualReadings.isNotEmpty()) {
+                    Text(
+                        text = "Đọc vỡ lòng song ngữ (0.0 → 4.5)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    bilingualReadings.forEach { story ->
+                        SkillItemCard(
+                            badge = story.levelTag,
+                            title = story.titleEn,
+                            subtitle = "${story.titleVi} · Có dịch song ngữ & tra từ tiếng Việt",
+                            borderColor = borderColor,
+                            darkTheme = darkTheme,
+                        ) {
+                            Button(
+                                onClick = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    onOpenBilingualReading(story)
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = Color.White,
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Đọc song ngữ ngay", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Academic Reading IELTS (5.5 → 8.0)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
                 if (practiceItems.isEmpty()) {
                     EmptySkillCard(
                         title = "Chưa có bài đọc trên máy",

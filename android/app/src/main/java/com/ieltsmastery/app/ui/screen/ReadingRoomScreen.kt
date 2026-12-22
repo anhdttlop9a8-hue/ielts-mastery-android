@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,6 +41,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,6 +60,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.SpanStyle
@@ -65,6 +68,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.ieltsmastery.app.audio.EnglishSpeechPlayer
 import com.ieltsmastery.app.ui.glass.GlassTier
 import com.ieltsmastery.app.ui.glass.LiquidGlassSurface
 import com.ieltsmastery.app.ui.glass.liquidGlassBackdrop
@@ -77,6 +81,7 @@ import uniffi.ielts_core.ReadingPassageDetail
 import uniffi.ielts_core.ReadingQuestionGraded
 import uniffi.ielts_core.ReadingQuestionRecord
 import uniffi.ielts_core.ReadingSubmissionResult
+import uniffi.ielts_core.lookupEnglishWord
 import java.util.Locale
 
 private data class WordSelection(
@@ -98,10 +103,16 @@ fun ReadingRoomScreen(
     onPrintPdf: () -> Unit,
     onExit: () -> Unit,
 ) {
+    val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val screenHeightDp = LocalConfiguration.current.screenHeightDp.toFloat()
+
+    val speechPlayer = remember { EnglishSpeechPlayer(context) }
+    DisposableEffect(speechPlayer) {
+        onDispose { speechPlayer.release() }
+    }
 
     val dividerColor = if (darkTheme) AcademicPalette.GlassDividerDark else AcademicPalette.GlassDividerLight
     val passageScroll = rememberScrollState()
@@ -242,31 +253,57 @@ fun ReadingRoomScreen(
             }
             HorizontalDivider(color = dividerColor)
 
-            // Contextual 1-Tap Word Lookup & Highlight Popover Strip
+            // Contextual 1-Tap Vietnamese Dictionary + Audio + Highlight Popover Strip
             val picked = selectedWord
             if (picked != null) {
-                Row(
+                val dictInfo = remember(picked.word) { lookupEnglishWord(picked.word) }
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
+                        .background(AcademicPalette.emeraldTint(darkTheme))
                         .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Từ đã chọn: \"${picked.word}\"",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Text(
-                            text = "Chạm lưu thẳng vào FSRS-5 hoặc bôi màu câu",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            val header = if (dictInfo != null) {
+                                "${dictInfo.word}  ${dictInfo.ipa}"
+                            } else {
+                                picked.word
+                            }
+                            Text(
+                                text = header,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                            Text(
+                                text = dictInfo?.meaningVi ?: "Chạm lưu từ vào sổ ôn tập hoặc tô màu câu",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface)
+                                .clickable { speechPlayer.speak(picked.word, "en-GB", 0.94f) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                contentDescription = "Nghe từ",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CompactReadingAction("Bôi câu") {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CompactReadingAction("Tô màu câu") {
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             onSaveHighlight(
                                 picked.sentenceStart,
@@ -275,13 +312,18 @@ fun ReadingRoomScreen(
                                 "",
                             ) { saved ->
                                 highlights = highlights.filterNot { it.highlightId == saved.highlightId } + saved
-                                toastStatus = "Đã lưu highlight ($activePenColor) vào SQLite."
+                                toastStatus = "Đã lưu phần tô màu."
                                 selectedWord = null
                             }
                         }
-                        CompactReadingAction("Lưu FSRS", isPrimary = true) {
+                        CompactReadingAction("Lưu sổ từ vựng", isPrimary = true) {
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            onSaveVocabToFsrs(picked.word, picked.sentence) { msg ->
+                            val termToSave = if (dictInfo != null) {
+                                "${dictInfo.word} [${dictInfo.ipa}] — ${dictInfo.meaningVi}"
+                            } else {
+                                picked.word
+                            }
+                            onSaveVocabToFsrs(termToSave, picked.sentence) { msg ->
                                 toastStatus = msg
                                 selectedWord = null
                             }
@@ -508,8 +550,8 @@ fun ReadingRoomScreen(
                                 onSubmitAnswers(payload) { res ->
                                     submission = res
                                     if (res.loggedMistakesCount > 0) {
-                                        toastStatus = "Đã tự động đẩy ${res.loggedMistakesCount} câu sai " +
-                                            "vào Smart Error Log & lịch ôn FSRS-5!"
+                                        toastStatus = "Đã tự động lưu ${res.loggedMistakesCount} câu sai " +
+                                            "vào Sổ lỗi để ôn lại!"
                                     }
                                 }
                             },
@@ -522,7 +564,7 @@ fun ReadingRoomScreen(
                                 .fillMaxWidth()
                                 .height(48.dp),
                         ) {
-                            Text("Nộp bài & Chấm chuẩn IELTS (Rust Core)", style = MaterialTheme.typography.labelLarge)
+                            Text("Nộp bài & Chấm điểm", style = MaterialTheme.typography.labelLarge)
                         }
                     } else {
                         Row(

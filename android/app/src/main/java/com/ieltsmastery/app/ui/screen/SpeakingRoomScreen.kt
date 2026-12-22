@@ -20,13 +20,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -145,42 +150,45 @@ fun SpeakingRoomScreen(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        // Focus Mode Top Bar
+        // Clean v2.0 Focus Mode Top Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .border(1.dp, dividerColor, RoundedCornerShape(10.dp))
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, dividerColor, RoundedCornerShape(12.dp))
                     .clickable {
                         recorder.stopRecording()
                         recorder.stopPlayback()
                         onExit()
-                    }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    },
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = "← Thoát",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Quay lại",
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(20.dp),
                 )
             }
-            Column(horizontalAlignment = Alignment.End) {
+            Column(modifier = Modifier.weight(1f)) {
                 val bandStr = String.format(Locale.US, "%.1f", topic.bandTarget)
                 Text(
-                    text = "${topic.part.replace('_', ' ')} · Band $bandStr",
+                    text = "${topic.part.replace('_', ' ')} · Band $bandStr · Giọng ${topic.examinerAccent}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = "Giám khảo ${topic.examinerAccent} · Rust VAD",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = "Phòng luyện nói IELTS",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
                 )
             }
         }
@@ -215,31 +223,48 @@ fun SpeakingRoomScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "ĐỀ BÀI & CUE CARD",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "Đề bài & Gợi ý",
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
-                        OutlinedButton(
-                            onClick = {
-                                val spoken = buildString {
-                                    append(topic.promptText)
-                                    append(". ")
-                                    topic.bulletPoints.forEach { bp ->
-                                        append(bp)
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(AcademicPalette.emeraldTint(darkTheme))
+                                .clickable {
+                                    val spoken = buildString {
+                                        append(topic.promptText)
                                         append(". ")
+                                        topic.bulletPoints.forEach { bp ->
+                                            append(bp)
+                                            append(". ")
+                                        }
                                     }
+                                    statusMessage = "Đang phát câu hỏi giọng giám khảo (${topic.examinerAccent})..."
+                                    speechPlayer.speak(
+                                        text = spoken,
+                                        accentTag = topic.examinerAccent,
+                                        speed = 0.96f,
+                                        onError = { msg -> statusMessage = msg },
+                                    )
                                 }
-                                statusMessage = "Đang phát câu hỏi giọng giám khảo (${topic.examinerAccent})..."
-                                speechPlayer.speak(
-                                    text = spoken,
-                                    accentTag = topic.examinerAccent,
-                                    speed = 0.96f,
-                                    onError = { msg -> statusMessage = msg },
-                                )
-                            },
-                            shape = RoundedCornerShape(10.dp),
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text("Nghe giám khảo hỏi")
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = "Nghe đề",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
@@ -381,8 +406,8 @@ fun SpeakingRoomScreen(
             ) {
                 Column {
                     Text(
-                        text = "GHI ÂM OFFLINE (16KHZ PCM) & PHÂN TÍCH RUST VAD",
-                        style = MaterialTheme.typography.labelMedium,
+                        text = "Ghi âm & Đo độ trôi chảy",
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -441,7 +466,7 @@ fun SpeakingRoomScreen(
                             modifier = Modifier.weight(1.4f),
                         ) {
                             Text(
-                                text = if (isRecording) "Dừng & Chấm Rust VAD" else "Bắt đầu ghi âm",
+                                text = if (isRecording) "Dừng & Phân tích" else "Bắt đầu ghi âm",
                                 style = MaterialTheme.typography.labelLarge,
                             )
                         }
@@ -493,7 +518,7 @@ fun SpeakingRoomScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = "RUST VAD · FLUENCY METRICS",
+                                    text = "PHÂN TÍCH ĐỘ TRÔI CHẢY (FLUENCY)",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = AcademicPalette.Correct,
                                 )

@@ -19,9 +19,9 @@ use rusqlite::Connection;
 pub use band::BandCalculationResult;
 pub use db::{DashboardStats, UserProfileRecord};
 pub use foundation::{
-    FoundationSummaryRecord, GrammarExampleRecord, GrammarExerciseRecord, GrammarLessonRecord,
-    GrammarMistakePair, IpaExampleWord, IpaSoundRecord, MinimalPairRecord, VocabTopicRecord,
-    VocabWordRecord,
+    BilingualReadingRecord, BilingualSentenceRecord, FoundationSummaryRecord, GrammarExampleRecord,
+    GrammarExerciseRecord, GrammarLessonRecord, GrammarMistakePair, IpaExampleWord, IpaSoundRecord,
+    MinimalPairRecord, VocabTopicRecord, VocabWordRecord, WordLookupRecord,
 };
 pub use fsrs::{FsrsCardRecord, FsrsReviewOutcome};
 pub use leaderboard::{LeaderboardRowRecord, SessionXpClaimResult};
@@ -421,6 +421,16 @@ pub fn list_grammar_lessons() -> Vec<GrammarLessonRecord> {
 #[uniffi::export]
 pub fn list_vocab_topics() -> Vec<VocabTopicRecord> {
     foundation::builtin_vocab_topics()
+}
+
+#[uniffi::export]
+pub fn list_bilingual_readings() -> Vec<BilingualReadingRecord> {
+    foundation::builtin_bilingual_readings()
+}
+
+#[uniffi::export]
+pub fn lookup_english_word(word: String) -> Option<WordLookupRecord> {
+    foundation::lookup_english_word(&word)
 }
 
 #[cfg(test)]
